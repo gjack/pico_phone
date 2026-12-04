@@ -263,10 +263,6 @@ LIBPHONE_TARBALL="$SRC_DIR/libphonenumber-${LIBPHONE_VERSION}.tar.gz"
 LIBPHONE_SRC="$BUILD_DIR/libphonenumber-${LIBPHONE_VERSION}"
 LIBPHONE_BUILD="$BUILD_DIR/libphonenumber-build"
 
-BOOST_PATCH_URL="https://github.com/google/libphonenumber/commit/72c1023fbf00fc48866acab05f6ccebcae7f3213.patch?full_index=1"
-BOOST_PATCH_SHA256="6bce9d77b45f35a84ef39831bf2cca793b11aa7b92bd6d71000397d3176f0345"
-BOOST_PATCH_FILE="$SRC_DIR/libphonenumber-boost-fix.patch"
-
 if [[ "$OS" == "Darwin" ]]; then
   BOOST_PREFIX="$(brew --prefix boost)"
   # Keep in step with the ICU that Homebrew's boost/libphonenumber are built
@@ -302,23 +298,6 @@ else
   else
     echo "    already extracted, skipping"
   fi
-
-  echo "==> Downloading Boost compatibility patch..."
-  if [ ! -f "$BOOST_PATCH_FILE" ]; then
-    curl --fail --retry-all-errors --retry 10 --retry-max-time 180 -L "$BOOST_PATCH_URL" -o "$BOOST_PATCH_FILE"
-    verify_sha256 "$BOOST_PATCH_SHA256" "$BOOST_PATCH_FILE"
-  else
-    echo "    already downloaded, skipping"
-  fi
-
-  echo "==> Applying Boost patch..."
-  cd "$LIBPHONE_SRC"
-  if patch -p1 --forward --silent < "$BOOST_PATCH_FILE" 2>/dev/null; then
-    echo "    patch applied"
-  else
-    echo "    patch already applied, skipping"
-  fi
-  cd "$SCRIPT_DIR"
 
   # The geocoder still uses absl::MutexLock's pointer-taking constructor,
   # which our vendored Abseil (20260526.0) deprecates and -Werror turns into
