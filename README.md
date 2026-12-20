@@ -26,7 +26,7 @@ With RubyGems/Bundler 4.1.0 or newer, each of these platforms also has a smaller
 
 RubyGems and Bundler pick a gem by CPU, OS and libc name only, so on a glibc distro older than the versions above (for example RHEL/Alma/Rocky 9 or Amazon Linux 2023) they will still select the precompiled gem, which then fails to load. Force the source build there instead — `gem install pico_phone --platform ruby`, or `bundle config set force_ruby_platform true` for Bundler — after installing libphonenumber as described below.
 
-On other platforms the gem compiles from source and requires libphonenumber:
+On other platforms, and on Ruby versions outside that list (the precompiled gems declare exactly the Ruby versions they carry binaries for), the gem compiles from source and requires libphonenumber:
 
 ```
 # macOS

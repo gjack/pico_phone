@@ -83,8 +83,16 @@ task "native:package" do
     abort "No compiled binaries found under lib/pico_phone/*/ — run native:compile (once per target Ruby) first"
   end
 
+  # Limit the fat gem to the Ruby series it actually carries binaries for. lib/pico_phone.rb only
+  # loads an exact-match bucket, so on any other Ruby (3.0 today, 4.1 once it ships) this gem
+  # could only fail with a LoadError. Capped, RubyGems/Bundler skip it on those Rubies and fall
+  # back to the source gem, which compiles against the local Ruby.
+  abis = bucket_files.map { |f| Gem::Version.new(File.basename(File.dirname(f))) }.sort
+  next_minor = Gem::Version.new("#{abis.last.segments[0]}.#{abis.last.segments[1] + 1}")
+
   native_spec = gemspec.dup
   native_spec.platform = Gem::Platform.new(platform_str)
+  native_spec.required_ruby_version = [">= #{abis.first}", "< #{next_minor}.dev"]
   native_spec.extensions = []
   native_spec.files = (gemspec.files + bucket_files).uniq
 
@@ -93,7 +101,8 @@ task "native:package" do
   mv gem_filename, "pkg/#{gem_filename}"
 
   built_abis = bucket_files.map { |f| File.basename(File.dirname(f)) }
-  puts "\nBuilt pkg/#{gem_filename} with binaries for Ruby ABI series: #{built_abis.join(', ')}"
+  puts "\nBuilt pkg/#{gem_filename} with binaries for Ruby ABI series: #{built_abis.join(', ')} " \
+       "(required_ruby_version #{native_spec.required_ruby_version})"
 end
 
 desc "Build a native gem for the current platform using only the currently active Ruby " \
