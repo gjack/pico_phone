@@ -256,9 +256,9 @@ fi
 # libphonenumber
 # ---------------------------------------------------------------------------
 
-LIBPHONE_VERSION="9.0.45"
+LIBPHONE_VERSION="9.0.46"
 LIBPHONE_URL="https://github.com/google/libphonenumber/archive/refs/tags/v${LIBPHONE_VERSION}.tar.gz"
-LIBPHONE_SHA256="8d852f586cf0288cc3fefae45301c9b97e50d6d4158882a021217ec9c344ab52"
+LIBPHONE_SHA256="4b0bb4096b6b987af6acf2cd7a982307b865664ed32fa5431c07e682c234fa33"
 LIBPHONE_TARBALL="$SRC_DIR/libphonenumber-${LIBPHONE_VERSION}.tar.gz"
 LIBPHONE_SRC="$BUILD_DIR/libphonenumber-${LIBPHONE_VERSION}"
 LIBPHONE_BUILD="$BUILD_DIR/libphonenumber-build"
