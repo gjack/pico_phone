@@ -22,6 +22,8 @@ gem install pico_phone
 
 Pre-compiled native gems are available for `arm64-darwin` (Apple Silicon Macs), `x86_64-linux` and `aarch64-linux` (glibc 2.34 or newer: Debian 12+, Ubuntu 22.04+, and similar), and `x86_64-linux-musl` and `aarch64-linux-musl` (Alpine and similar), for Ruby 3.1–3.4 and 4.0. On these platforms and Ruby versions, no system libraries or compiler are required — Bundler will select the right binary automatically.
 
+With RubyGems/Bundler 4.1.0 or newer, each of these platforms also has a smaller [content-addressable gem](https://blog.rubygems.org/2026/11/16/whats-new-rubygems-bundler-4-1.html) per Ruby version (3.2 and newer) that carries only the binary for that Ruby, and RubyGems and Bundler select it automatically. Older RubyGems and Bundler skip those and install the regular gem, which bundles binaries for every supported Ruby. Nothing needs configuring either way; `gem update --system` is all it takes to get the smaller download.
+
 RubyGems and Bundler pick a gem by CPU, OS and libc name only, so on a glibc distro older than the versions above (for example RHEL/Alma/Rocky 9 or Amazon Linux 2023) they will still select the precompiled gem, which then fails to load. Force the source build there instead — `gem install pico_phone --platform ruby`, or `bundle config set force_ruby_platform true` for Bundler — after installing libphonenumber as described below.
 
 On other platforms the gem compiles from source and requires libphonenumber:
@@ -33,8 +35,6 @@ brew install libphonenumber
 # Ubuntu/Debian
 sudo apt-get install libphonenumber-dev libicu-dev
 ```
-
-> **Trying the experimental content-addressable gem track?** A separate prerelease, opt-in via `gem install pico_phone --pre`, publishes a small gem per Ruby ABI instead of one fat gem with all of them bundled in. See the [`content-addressable` branch's README](https://github.com/gjack/pico_phone/blob/content-addressable/README.md#experimental-content-addressable-gems) for details — it's experimental, not for production use yet.
 
 ## Usage
 
