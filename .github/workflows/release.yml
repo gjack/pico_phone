@@ -113,6 +113,66 @@ jobs:
         with:
           name: gem-arm64-darwin
           path: pkg/pico_phone-*.gem
+      # Content-addressable gems (RubyGems >= 4.1 clients only), packaged after the fat gem's
+      # smoke tests so those run against each Ruby's stock RubyGems, not an upgraded one.
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+        run: |
+          gem update --system --no-document
+          bundle exec rake native:package_ca
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.2'
+      - name: Smoke-test the Ruby 3.2 content-addressable gem
+        working-directory: ${{ runner.temp }}
+        run: |
+          gem update --system --no-document
+          gem_file=$(for f in "$GITHUB_WORKSPACE"/pkg/ca/pico_phone-*.gem; do gem specification "$f" required_ruby_version | grep -q 'version: 3.2.0' && echo "$f" && break; done)
+          gem install rice -v '~> 4.3' --no-document
+          gem install --local "$gem_file" --no-document
+          ruby "$GITHUB_WORKSPACE/smoke_check.rb"
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.3'
+      - name: Smoke-test the Ruby 3.3 content-addressable gem
+        working-directory: ${{ runner.temp }}
+        run: |
+          gem update --system --no-document
+          gem_file=$(for f in "$GITHUB_WORKSPACE"/pkg/ca/pico_phone-*.gem; do gem specification "$f" required_ruby_version | grep -q 'version: 3.3.0' && echo "$f" && break; done)
+          gem install rice -v '~> 4.3' --no-document
+          gem install --local "$gem_file" --no-document
+          ruby "$GITHUB_WORKSPACE/smoke_check.rb"
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.4'
+      - name: Smoke-test the Ruby 3.4 content-addressable gem
+        working-directory: ${{ runner.temp }}
+        run: |
+          gem update --system --no-document
+          gem_file=$(for f in "$GITHUB_WORKSPACE"/pkg/ca/pico_phone-*.gem; do gem specification "$f" required_ruby_version | grep -q 'version: 3.4.0' && echo "$f" && break; done)
+          gem install rice -v '~> 4.3' --no-document
+          gem install --local "$gem_file" --no-document
+          ruby "$GITHUB_WORKSPACE/smoke_check.rb"
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '4.0'
+      - name: Smoke-test the Ruby 4.0 content-addressable gem
+        working-directory: ${{ runner.temp }}
+        run: |
+          gem update --system --no-document
+          gem_file=$(for f in "$GITHUB_WORKSPACE"/pkg/ca/pico_phone-*.gem; do gem specification "$f" required_ruby_version | grep -q 'version: 4.0.0' && echo "$f" && break; done)
+          gem install rice -v '~> 4.3' --no-document
+          gem install --local "$gem_file" --no-document
+          ruby "$GITHUB_WORKSPACE/smoke_check.rb"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ca-gem-arm64-darwin
+          path: pkg/ca/pico_phone-*.gem
 
   # The glibc jobs build inside Debian 12 (bookworm) containers, not on the bare runner: the
   # glibc and libstdc++ versions a .so requires are set by the machine that links it, so a
@@ -216,6 +276,27 @@ jobs:
         with:
           name: gem-x86_64-linux
           path: pkg/pico_phone-*.gem
+      # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
+      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+        run: |
+          docker run --rm -v "$PWD":/work -w /work ruby:3.3-bookworm bash -c '
+            set -e
+            gem install bundler --no-document
+            bundle config set --local path vendor/bundle
+            bundle install
+            gem update --system --no-document
+            bundle exec rake native:package_ca
+          '
+          sudo chown -R "$(id -u):$(id -g)" pkg
+      - name: Smoke-test the content-addressable gems on bare Debian images (no ICU, no compiler)
+        run: |
+          bash smoke_packaged_gem_ca.sh pkg/ca \
+            ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm \
+            ruby:3.4-slim-bookworm ruby:4.0-slim-bookworm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ca-gem-x86_64-linux
+          path: pkg/ca/pico_phone-*.gem
 
   build-native-linux-arm:
     name: Native gem — aarch64-linux
@@ -313,6 +394,27 @@ jobs:
         with:
           name: gem-aarch64-linux
           path: pkg/pico_phone-*.gem
+      # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
+      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+        run: |
+          docker run --rm -v "$PWD":/work -w /work ruby:3.3-bookworm bash -c '
+            set -e
+            gem install bundler --no-document
+            bundle config set --local path vendor/bundle
+            bundle install
+            gem update --system --no-document
+            bundle exec rake native:package_ca
+          '
+          sudo chown -R "$(id -u):$(id -g)" pkg
+      - name: Smoke-test the content-addressable gems on bare Debian images (no ICU, no compiler)
+        run: |
+          bash smoke_packaged_gem_ca.sh pkg/ca \
+            ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm \
+            ruby:3.4-slim-bookworm ruby:4.0-slim-bookworm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ca-gem-aarch64-linux
+          path: pkg/ca/pico_phone-*.gem
 
   # These two musl jobs (like the glibc jobs above) deliberately don't use GitHub Actions'
   # job-level `container:` field -- JavaScript-based actions (checkout, cache,
@@ -416,6 +518,27 @@ jobs:
         with:
           name: gem-x86_64-linux-musl
           path: pkg/pico_phone-*.gem
+      # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
+      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+        run: |
+          docker run --rm -v "$PWD":/work -w /work ruby:3.3-alpine sh -c '
+            set -e
+            apk add --no-cache build-base bash linux-headers
+            gem install bundler --no-document
+            bundle config set --local path vendor/bundle
+            bundle install
+            gem update --system --no-document
+            bundle exec rake native:package_ca
+          '
+          sudo chown -R "$(id -u):$(id -g)" pkg
+      - name: Smoke-test the content-addressable gems on bare Alpine images (no ICU, no compiler)
+        run: |
+          bash smoke_packaged_gem_ca.sh pkg/ca \
+            ruby:3.2-alpine ruby:3.3-alpine ruby:3.4-alpine ruby:4.0-alpine
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ca-gem-x86_64-linux-musl
+          path: pkg/ca/pico_phone-*.gem
 
   build-native-musl-aarch64:
     name: Native gem — aarch64-linux-musl
@@ -511,6 +634,27 @@ jobs:
         with:
           name: gem-aarch64-linux-musl
           path: pkg/pico_phone-*.gem
+      # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
+      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+        run: |
+          docker run --rm -v "$PWD":/work -w /work ruby:3.3-alpine sh -c '
+            set -e
+            apk add --no-cache build-base bash linux-headers
+            gem install bundler --no-document
+            bundle config set --local path vendor/bundle
+            bundle install
+            gem update --system --no-document
+            bundle exec rake native:package_ca
+          '
+          sudo chown -R "$(id -u):$(id -g)" pkg
+      - name: Smoke-test the content-addressable gems on bare Alpine images (no ICU, no compiler)
+        run: |
+          bash smoke_packaged_gem_ca.sh pkg/ca \
+            ruby:3.2-alpine ruby:3.3-alpine ruby:3.4-alpine ruby:4.0-alpine
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ca-gem-aarch64-linux-musl
+          path: pkg/ca/pico_phone-*.gem
 
   release:
     name: Push to RubyGems
@@ -533,11 +677,18 @@ jobs:
           pattern: gem-*
           merge-multiple: true
           path: pkg/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ca-gem-*
+          merge-multiple: true
+          path: pkg/ca/
       - name: Configure RubyGems credentials (trusted publishing)
         uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
       - name: Push all gems to RubyGems
+        # Source and fat gems first, content-addressable gems last: until the CA gems land, a
+        # RubyGems 4.1 client simply resolves to the fat gem like any other client.
         run: |
-          for gem in pkg/*.gem; do
+          for gem in pkg/*.gem pkg/ca/*.gem; do
             output=$(gem push "$gem" 2>&1) && echo "$output" || {
               if echo "$output" | grep -qE "already pushed|Repushing"; then
                 echo "Already published, skipping: $gem"
@@ -552,10 +703,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # Runs only for real releases (tags), after the gems are on rubygems.org. Installs the
-  # *published* gem on bare images the way users do -- `gem install` and Bundler choosing the
-  # platform gem themselves -- and runs the same checks as the smoke tests above. If this
-  # fails, the release is broken for some users: yank it (`gem yank pico_phone -v <version>
-  # --platform <platform>`) and investigate. Runs on both architectures' runners.
+  # *published* gem the way users do -- `gem install` and Bundler choosing the gem themselves --
+  # and runs the same checks as the smoke tests above, on both kinds of client: the stock
+  # RubyGems in bare images (must keep getting the fat gem) and an upgraded RubyGems 4.1 (must
+  # get the content-addressable gem for its Ruby). If this fails, the release is broken for some
+  # users: yank it (`gem yank pico_phone -v <version> --platform <platform>`) and investigate.
+  # Runs on both architectures' runners.
   verify-published:
     name: Verify published gem (${{ matrix.arch }})
     if: startsWith(github.ref, 'refs/tags/v')
@@ -571,7 +724,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the published gem on bare images and use it
+      - name: Stock RubyGems clients install the published gem on bare images and use it
         run: |
           version="${GITHUB_REF_NAME#v}"
           # rubygems.org can take a little while to start serving a just-pushed gem, so retry
@@ -582,4 +735,39 @@ jobs:
             sleep 60
           done
           echo "The published gem failed verification -- see the log above." >&2
+          exit 1
+      # ruby/setup-ruby's Ruby, not the runner's APT-packaged one: Debian/Ubuntu patch their
+      # RubyGems to refuse `gem update --system`.
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.4'
+      - name: An upgraded RubyGems 4.1 client gets the content-addressable gem and uses it
+        working-directory: ${{ runner.temp }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gem update --system --no-document
+          check() {
+            gem install pico_phone -v "$version" --no-document || return 1
+            # A CA gem pins required_ruby_version to one ABI; the fat gem allows every Ruby.
+            req=$(ruby -e 'print Gem::Specification.find_by_name("pico_phone", ENV["V"]).required_ruby_version' V="$version")
+            echo "gem install picked: required_ruby_version $req"
+            [ "$req" = "~> 3.4.0" ] || { echo "ERROR: expected the Ruby 3.4 content-addressable gem" >&2; return 1; }
+            ruby "$GITHUB_WORKSPACE/smoke_check.rb" || return 1
+
+            rm -rf bundler_check && mkdir bundler_check && cd bundler_check || return 1
+            printf 'source "https://rubygems.org"\ngem "pico_phone", "%s"\n' "$version" > Gemfile
+            bundle config set --local path bundle >/dev/null
+            bundle install --quiet || { cd ..; return 1; }
+            req=$(bundle exec ruby -e 'print Gem.loaded_specs["pico_phone"].required_ruby_version')
+            echo "bundle install picked: required_ruby_version $req"
+            [ "$req" = "~> 3.4.0" ] || { echo "ERROR: Bundler did not pick the Ruby 3.4 content-addressable gem" >&2; cd ..; return 1; }
+            bundle exec ruby "$GITHUB_WORKSPACE/smoke_check.rb" || { cd ..; return 1; }
+            cd ..
+          }
+          for attempt in 1 2 3 4 5 6; do
+            check && exit 0
+            echo "Attempt $attempt failed; retrying in 60s"
+            sleep 60
+          done
+          echo "The published content-addressable gem failed verification -- see the log above." >&2
           exit 1
