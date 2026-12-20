@@ -74,9 +74,9 @@ fi
 # protobuf
 # ---------------------------------------------------------------------------
 
-PROTOBUF_VERSION="36.2"
+PROTOBUF_VERSION="37.1"
 PROTOBUF_URL="https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOBUF_VERSION}/protobuf-${PROTOBUF_VERSION}.tar.gz"
-PROTOBUF_SHA256="3d9642a662d10e68ebae5e53f14dcce5105684212d5078f8e0d47d1ab3ae6b64"
+PROTOBUF_SHA256="860ce50b453364b758cec7edd13d9adbb999e00eca5a535bc5bbe5c0d2e7cb61"
 PROTOBUF_TARBALL="$SRC_DIR/protobuf-${PROTOBUF_VERSION}.tar.gz"
 PROTOBUF_SRC="$BUILD_DIR/protobuf-${PROTOBUF_VERSION}"
 PROTOBUF_BUILD="$BUILD_DIR/protobuf-build"
