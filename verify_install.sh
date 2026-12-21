@@ -39,7 +39,7 @@ if [ "$MODE" = "--index" ]; then
   INDEX_DIR="$(mktemp -d)"
   mkdir -p "$INDEX_DIR/gems"
   cp "$INDEX_SRC"/*.gem "$INDEX_DIR/gems/"
-  VERSION="$(ls "$INDEX_DIR/gems" | sed -n 's/^pico_phone-\([0-9][0-9.]*\)\(-.*\)\{0,1\}\.gem$/\1/p' | sort -uV | tail -1)"
+  VERSION="$(ls "$INDEX_DIR/gems" | sed -n 's/^pico_phone-\([0-9][0-9A-Za-z.]*\)\(-.*\)\{0,1\}\.gem$/\1/p' | sort -uV | tail -1)"
   echo "== gems under test: $(ls "$INDEX_DIR/gems" | tr '\n' ' ')"
   trap 'rm -rf "$INDEX_DIR"' EXIT
 fi
