@@ -123,8 +123,8 @@ bundle exec rake native:compile native:package_ca
   rm -rf "$gem_dir"
 }
 
-[ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "arm64" ] && run_glibc_ca "aarch64-linux  content-addressable" "linux/arm64"
-[ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "amd64" ] && run_glibc_ca "x86_64-linux   content-addressable" "linux/amd64"
+[ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "arm64" ] && run_glibc_ca "aarch64-linux-gnu  content-addressable" "linux/arm64"
+[ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "amd64" ] && run_glibc_ca "x86_64-linux-gnu   content-addressable" "linux/amd64"
 [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "arm64" ] && run_musl_ca  "aarch64-linux-musl  content-addressable" "linux/arm64"
 [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "amd64" ] && run_musl_ca  "x86_64-linux-musl   content-addressable" "linux/amd64"
 

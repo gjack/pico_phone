@@ -208,13 +208,13 @@ INNER
 }
 
 if [ "$FILTER" = "all" ] || [ "$FILTER" = "dynamic" ]; then
-  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "arm64" ] && run_combo "aarch64-linux  dynamic"       "linux/arm64" "0"
-  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "amd64" ] && run_combo "x86_64-linux   dynamic"       "linux/amd64" "0"
+  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "arm64" ] && run_combo "aarch64-linux-gnu  dynamic"    "linux/arm64" "0"
+  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "amd64" ] && run_combo "x86_64-linux-gnu   dynamic"    "linux/amd64" "0"
 fi
 
 if [ "$FILTER" = "all" ] || [ "$FILTER" = "static" ]; then
-  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "arm64" ] && run_combo "aarch64-linux  NATIVE_BUILD=1" "linux/arm64" "1"
-  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "amd64" ] && run_combo "x86_64-linux   NATIVE_BUILD=1" "linux/amd64" "1"
+  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "arm64" ] && run_combo "aarch64-linux-gnu  NATIVE_BUILD=1" "linux/arm64" "1"
+  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "amd64" ] && run_combo "x86_64-linux-gnu   NATIVE_BUILD=1" "linux/amd64" "1"
 fi
 
 if [ "$FILTER" = "all" ] || [ "$FILTER" = "musl" ]; then
@@ -223,8 +223,8 @@ if [ "$FILTER" = "all" ] || [ "$FILTER" = "musl" ]; then
 fi
 
 if [ "$FILTER" = "all" ] || [ "$FILTER" = "portable" ]; then
-  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "arm64" ] && run_portable_combo "aarch64-linux  portable (Debian 12 build)" "linux/arm64"
-  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "amd64" ] && run_portable_combo "x86_64-linux   portable (Debian 12 build)" "linux/amd64"
+  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "arm64" ] && run_portable_combo "aarch64-linux-gnu  portable (Debian 12 build)" "linux/arm64"
+  [ "$ARCH_FILTER" = "all" ] || [ "$ARCH_FILTER" = "amd64" ] && run_portable_combo "x86_64-linux-gnu   portable (Debian 12 build)" "linux/amd64"
 fi
 
 echo ""
