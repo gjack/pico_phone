@@ -26,14 +26,6 @@ With RubyGems/Bundler 4.1.0 or newer, each of these platforms also has a smaller
 
 RubyGems and Bundler pick a gem by CPU, OS and libc name only, so on a glibc distro older than the versions above (for example RHEL/Alma/Rocky 9 or Amazon Linux 2023) they will still select the precompiled gem, which then fails to load. Force the source build there instead — `gem install pico_phone --platform ruby`, or `bundle config set force_ruby_platform true` for Bundler — after installing libphonenumber as described below.
 
-Up to pico_phone 0.10.0, whose glibc gems were named `x86_64-linux` and `aarch64-linux`, a plain `gem install pico_phone` on Alpine and other musl systems with RubyGems older than 4.1 can pick the glibc gem instead of the musl one, which then fails to load with `Error loading shared library libstdc++.so.6`. Give it a version requirement and it picks the musl gem:
-
-```
-gem install pico_phone -v "~> 0.10"
-```
-
-Bundler, and RubyGems 4.1 or newer, select the musl gem without one.
-
 On other platforms, and on Ruby versions outside that list (the precompiled gems declare exactly the Ruby versions they carry binaries for), the gem compiles from source and requires libphonenumber:
 
 ```
