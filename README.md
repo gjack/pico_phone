@@ -22,9 +22,11 @@ gem install pico_phone
 
 Pre-compiled native gems are available for `arm64-darwin` (Apple Silicon Macs), `x86_64-linux` and `aarch64-linux` (glibc 2.34 or newer: Debian 12+, Ubuntu 22.04+, and similar), and `x86_64-linux-musl` and `aarch64-linux-musl` (Alpine and similar), for Ruby 3.1–3.4 and 4.0. On these platforms and Ruby versions, no system libraries or compiler are required — Bundler will select the right binary automatically.
 
+With RubyGems/Bundler 4.1.0 or newer, each of these platforms also has a smaller [content-addressable gem](https://blog.rubygems.org/2026/11/16/whats-new-rubygems-bundler-4-1.html) per Ruby version (3.2 and newer) that carries only the binary for that Ruby, and RubyGems and Bundler select it automatically. Older RubyGems and Bundler skip those and install the regular gem, which bundles binaries for every supported Ruby. Nothing needs configuring either way; `gem update --system` is all it takes to get the smaller download.
+
 RubyGems and Bundler pick a gem by CPU, OS and libc name only, so on a glibc distro older than the versions above (for example RHEL/Alma/Rocky 9 or Amazon Linux 2023) they will still select the precompiled gem, which then fails to load. Force the source build there instead — `gem install pico_phone --platform ruby`, or `bundle config set force_ruby_platform true` for Bundler — after installing libphonenumber as described below.
 
-On other platforms the gem compiles from source and requires libphonenumber:
+On other platforms, and on Ruby versions outside that list (the precompiled gems declare exactly the Ruby versions they carry binaries for), the gem compiles from source and requires libphonenumber:
 
 ```
 # macOS
@@ -33,8 +35,6 @@ brew install libphonenumber
 # Ubuntu/Debian
 sudo apt-get install libphonenumber-dev libicu-dev
 ```
-
-> **Trying the experimental content-addressable gem track?** A separate prerelease, opt-in via `gem install pico_phone --pre`, publishes a small gem per Ruby ABI instead of one fat gem with all of them bundled in. See the [`content-addressable` branch's README](https://github.com/gjack/pico_phone/blob/content-addressable/README.md#experimental-content-addressable-gems) for details — it's experimental, not for production use yet.
 
 ## Usage
 
@@ -551,6 +551,13 @@ bash verify_docker.sh           # all eight Linux combinations
 The static Linux runs compile abseil, protobuf, ICU, and libphonenumber from source inside the container — that's what makes them slow. The dynamic runs use Ubuntu's packaged `libphonenumber-dev` and are much faster. Alpine has no equivalent system package, so musl is always static.
 
 The `portable` runs are the ones that match how the glibc release gems are built: inside a Debian 12 container, so the resulting binary only needs glibc 2.34 / libstdc++ 3.4.30 (the versions `verify_docker.sh` asserts as its floor; keep them in sync with the platform line in [Installation](#installation)). They then install the packaged gem into bare `ruby:slim` images with no ICU and no compiler and exercise it (`smoke_packaged_gem.sh`), because a passing spec suite on the build machine can't tell you whether the shipped artifact loads elsewhere.
+
+Releases also publish a content-addressable gem per Ruby version (see [Installation](#installation)). Changes to how gems are packaged or released should also run `verify_docker_ca.sh`, which builds those gems for glibc and musl on arm64 and x86_64 and installs each into bare images with an upgraded RubyGems 4.1 (`smoke_packaged_gem_ca.sh`):
+
+```bash
+bash verify_docker_ca.sh        # glibc + musl, arm64 + x86_64
+bash verify_docker_ca.sh arm64  # one architecture only
+```
 
 ## Contributing
 
