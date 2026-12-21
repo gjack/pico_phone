@@ -152,4 +152,18 @@ end
 $LIBRUBYARG_SHARED = ""
 $LIBRUBYARG = ""
 
+# Static (--disable-shared) Ruby builds on macOS -- ruby/setup-ruby's Ruby 3.1 is one -- add
+# `-bundle_loader <that ruby executable>` to every extension's link flags via EXTDLDFLAGS. That
+# binds each Ruby C-API symbol to "the main executable", so the extension then only loads into a
+# ruby binary that itself contains those symbols, i.e. another static build, and fails with
+# "Symbol not found: _rb_..." under any --enable-shared Ruby (mise/ruby-build, Homebrew, ...), where
+# they live in libruby.dylib instead. Drop it: -undefined dynamic_lookup resolves the symbols in
+# whichever image provides them at load time, which works with both kinds of Ruby.
+if RUBY_PLATFORM.include?("darwin")
+  mk_config = RbConfig::MAKEFILE_CONFIG # the same hash mkmf reads as CONFIG
+  mk_config["EXTDLDFLAGS"] =
+    mk_config["EXTDLDFLAGS"].to_s.gsub(/-bundle_loader\s+('[^']*'|"[^"]*"|\S+)/, "").strip
+  $DLDFLAGS << " -Wl,-undefined,dynamic_lookup" unless $DLDFLAGS.include?("dynamic_lookup")
+end
+
 create_makefile("pico_phone/pico_phone")
