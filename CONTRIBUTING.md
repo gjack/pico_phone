@@ -46,13 +46,17 @@ PICO_PHONE_NATIVE_BUILD=1 bundle exec rake compile spec  # static (vendored libr
 
 ## Cross-platform verification
 
-Before opening a PR that touches the C++ extension or build system, verify on Linux as well. `verify_docker.sh` (repo root) runs the specs inside Ubuntu 24.04 containers for all supported Linux platforms and linking strategies (requires Docker):
+Before opening a PR that touches the C++ extension or build system, verify on Linux as well. `verify_docker.sh` (repo root) runs the specs in containers for every supported Linux platform and linking strategy (requires Docker):
 
 ```bash
-bash verify_docker.sh dynamic   # fast (~2 min each): dynamic linking on arm64 + x86_64
-bash verify_docker.sh static    # slow (~8–15 min each): NATIVE_BUILD on arm64 + x86_64
-bash verify_docker.sh           # all four combinations
+bash verify_docker.sh dynamic   # fast (~2 min each): Ubuntu, dynamic linking on arm64 + x86_64
+bash verify_docker.sh static    # slow (~8–15 min each): Ubuntu, NATIVE_BUILD on arm64 + x86_64
+bash verify_docker.sh musl      # slow (~10–15 min each): Alpine, always NATIVE_BUILD, on arm64 + x86_64, plus a smoke test of the packaged gem on bare Alpine
+bash verify_docker.sh portable  # Debian 12 glibc release recipe on arm64 + x86_64, plus a smoke test of the packaged gem on bare images
+bash verify_docker.sh           # all eight combinations
 ```
+
+Any mode can be limited to one architecture, e.g. `bash verify_docker.sh musl arm64`. See [Cross-platform verification](README.md#cross-platform-verification) in the README for what each mode checks.
 
 PRs that only touch Ruby files, specs, or documentation do not need Docker verification.
 
