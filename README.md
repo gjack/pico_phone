@@ -46,6 +46,18 @@ PicoPhone.valid_for_country?("(510) 274-5556", "BR")  #false
 
 phone = PicoPhone.parse("(510) 274-5556", "BR")
 phone.valid? #false
+phone.invalid? #true
+```
+
+`valid?` checks the number against the region it belongs to, using libphonenumber's `IsValidNumber`. The region you pass to `parse` only says how to read digits written without a `+` country code, so a valid number from another region is still valid. To require a particular region, use `valid_for_country?`:
+
+```
+phone = PicoPhone.parse("2042345678", "US")   # a Canadian number, read with US dialing rules
+phone.valid?                     # true
+phone.country                    # "CA"
+phone.valid_for_country?("US")   # false
+
+PicoPhone.parse("+61435582008", "US").valid?   # true (an Australian number, written with its country code)
 ```
 
 ### Checking if a phone number is possible
@@ -53,9 +65,12 @@ phone.valid? #false
 ```
 PicoPhone.possible?("+15102745556")  #true
 PicoPhone.possible?("It's my number") #false
+PicoPhone.possible_for_country?("5102745556", "US")  #true
+PicoPhone.possible_for_country?("208765432", "US")  #false
 
 phone = PicoPhone.parse("-245")
 phone.possible? #false
+phone.impossible? #true
 ```
 
 `possible_with_reason` returns a symbol explaining why a number is or is not possible, which is more useful than a boolean when generating validation messages.
@@ -72,6 +87,32 @@ phone.possible_with_reason  # :too_long
 ```
 
 Possible return values are `:is_possible`, `:is_possible_local_only`, `:too_short`, `:too_long`, `:invalid_country_code`, and `:invalid_length`.
+
+### Setting a default country
+
+`PicoPhone.default_country` is the region assumed whenever a number is parsed or checked without one. It starts as `"ZZ"`, meaning no region, so a number written without its `+` country code can't be read:
+
+```
+PicoPhone.default_country               # "ZZ"
+PicoPhone.parse("5102745656").valid?    # false
+
+PicoPhone.default_country = "US"
+PicoPhone.parse("5102745656").valid?    # true
+PicoPhone.parse("5102745656").e164      # "+15102745656"
+PicoPhone.parse("0435582008", "AU").e164  # "+61435582008" (a region you pass still wins)
+
+PicoPhone.default_country = nil         # back to "ZZ"
+```
+
+Like the region you pass to `parse`, the default country only says how to read national-format digits. `PicoPhone.valid?` checks a number against the region it belongs to, so a valid number from another country is valid with or without a default country. Use `PicoPhone.valid_for_country?` to require a specific region:
+
+```
+PicoPhone.default_country = "US"
+PicoPhone.valid?("+61435582008")                     # true: a valid Australian number
+PicoPhone.valid_for_country?("+61435582008", "US")   # false
+```
+
+The setting is process-wide, so set it once, for example in an initializer.
 
 ### Formatting a phone number
 
@@ -93,6 +134,17 @@ phone.raw_national        # 435582008
 phone.raw_international   # 61435582008
 ```
 
+`parse` never raises. When the input can't be parsed as a phone number, `valid?` and `possible?` return `false`, and the methods that describe the number (`e164`, `national`, `international`, `country`, `area_code` and the others) return `nil`:
+
+```
+phone = PicoPhone.parse("not a number")
+
+phone.valid?     # false
+phone.e164       # nil
+phone.national   # nil
+phone.country    # nil
+```
+
 ### Country codes, area codes, and local number
 
 ```
@@ -108,6 +160,21 @@ phone.country_code     # 61
 phone.area_code        # "" (AU mobile numbers have no geographical area code)
 phone.local_number     # "435582008" (full national number when there is no area code)
 ```
+
+`country` returns the region the number belongs to, from libphonenumber's `GetRegionCodeForNumber`, or `nil` when the region can't be determined. The region you pass to `parse` doesn't decide it:
+
+```
+PicoPhone.parse("5102745656", "US").country      # "US"
+PicoPhone.parse("+61435582008", "US").country    # "AU"
+PicoPhone.parse("+12042345678").country          # "CA" (+1 is shared by the US, Canada and much of the Caribbean)
+PicoPhone.parse("+441481256789").country         # "GG" (Guernsey, which shares +44 with the UK)
+PicoPhone.parse("+15555555555").country          # nil (an invalid number, and several regions share +1)
+PicoPhone.parse("not a number").country          # nil
+```
+
+As in libphonenumber, `country` is only guaranteed for valid numbers. When only one region uses a calling code, an invalid number still reports that region: `PicoPhone.parse("+3312345").country` is `"FR"`. Check `valid?` first when you need to be sure, or use `valid_countries`, which only lists regions the number is valid for.
+
+Don't pass a `nil` from `country` back in as a region. `parse` and `PhoneNumber.new` read a `nil` region as "use `default_country`", and the other methods that take a region raise `TypeError` for it.
 
 `country_calling_code` returns the international calling code for a region code, without needing to parse a number first. Returns `0` for unknown or invalid region codes.
 
@@ -374,7 +441,7 @@ PicoPhone.supported_types_for_region("AU")
 
 ```
 PicoPhone.example_number("AU").e164            # "+61212345678"
-PicoPhone.example_number("AU").national        # "02 1234 5678"
+PicoPhone.example_number("AU").national        # "(02) 1234 5678"
 
 PicoPhone.example_number_for_type("US", :toll_free).e164   # "+18002345678"
 PicoPhone.example_number_for_type("AU", :mobile).e164      # "+61412345678"
@@ -465,14 +532,20 @@ phone.has_extension?    # true
 phone.extension         # 456
 ```
 
-You can also format a phone number including its extension. The extension prefix can also be customized as needed. If no custom value is indicated, it will default to `;`
+`full_national`, `full_international` and `full_e164` include the extension, after a prefix that defaults to `;`. Set `PicoPhone.default_extension_prefix` to change it. The setting is process-wide, and `nil` restores `;`.
 
 ```
-PicoPhone.default_extension_prefix = " ext. "
-
 phone = PicoPhone.parse("5102745656;456", "US")
 
-phone.full_national   # (510) 274-5656 ext. 456
+phone.full_national        # (510) 274-5656;456
+phone.full_international   # +1 510-274-5656;456
+phone.full_e164            # +15102745656;456
+
+PicoPhone.default_extension_prefix = " ext. "
+
+phone.full_national        # (510) 274-5656 ext. 456
+phone.full_international   # +1 510-274-5656 ext. 456
+phone.full_e164            # +15102745656 ext. 456
 ```
 
 

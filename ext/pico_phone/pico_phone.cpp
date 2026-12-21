@@ -57,6 +57,17 @@ VALUE rb_phone_number_alloc(VALUE self) {
   return TypedData_Wrap_Struct(self, &phone_number_type, phone_number);
 }
 
+// True when the input could not be parsed. A successful parse always sets a
+// country calling code; initialize clears the number when parsing fails, so a
+// failed parse leaves none. Methods that describe the number return nil for it
+// rather than formatting an empty number (which libphonenumber renders as
+// "+00", "0", ...).
+static bool parse_failed(VALUE self) {
+  PhoneNumber *phone_number;
+  TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
+  return !phone_number->has_country_code();
+}
+
 VALUE pico_phone_phone_number_parse(int argc, VALUE *argv, Object self) {
   return rb_class_new_instance(argc, argv, rb_cPhoneNumber);
 }
@@ -81,30 +92,15 @@ String pico_phone_get_default_country(Object self) {
   return self.iv_get("@default_country");
 }
 
-Object is_phone_number_valid(Object self, String str, String cc) {
-  std::string phone_number = str.c_str();
-  std::string country = cc.c_str();
-
-  if (country.empty() || phone_number.empty()) {
-    return Qfalse;
+// Parses +str+, reading national-format digits as a number from +region+.
+// Returns false when it can't be parsed.
+static bool parse_phone_number_string(const std::string &str, const std::string &region, PhoneNumber *parsed_number) {
+  if (region.empty() || str.empty()) {
+    return false;
   }
 
-  PhoneNumber parsed_number;
   const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
-
-  auto result = phone_util.ParseAndKeepRawInput(phone_number, country, &parsed_number);
-
-  if (result != PhoneNumberUtil::NO_PARSING_ERROR) {
-    return Qfalse;
-  }
-
-  if (country == "ZZ" && phone_util.IsValidNumber(parsed_number)) {
-    return Qtrue;
-  } else if (phone_util.IsValidNumberForRegion(parsed_number, country)) {
-    return Qtrue;
-  } else {
-    return Qfalse;
-  }
+  return phone_util.ParseAndKeepRawInput(str, region, parsed_number) == PhoneNumberUtil::NO_PARSING_ERROR;
 }
 
 Object is_phone_number_possible(Object self, String str, String cc) {
@@ -127,13 +123,32 @@ Object is_phone_number_possible(Object self, String str, String cc) {
   }
 }
 
+// PicoPhone.valid?: libphonenumber's IsValidNumber, which checks the number
+// against its own region. default_country only says how to read national-format
+// digits, so a valid number from another region is valid too.
 Object pico_phone_is_valid_for_default_country(Object self, String phone_number) {
   String country = self.iv_get("@default_country");
-  return is_phone_number_valid(self, phone_number, country);
+  PhoneNumber parsed_number;
+
+  if (!parse_phone_number_string(phone_number.c_str(), country.c_str(), &parsed_number)) {
+    return Qfalse;
+  }
+
+  const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
+  return phone_util.IsValidNumber(parsed_number) ? Qtrue : Qfalse;
 }
 
+// PicoPhone.valid_for_country?: libphonenumber's IsValidNumberForRegion, so the
+// number has to be valid for +country+ specifically ("ZZ" is never a match).
 Object pico_phone_is_valid_for_country(Object self, String phone_number, String country) {
-  return is_phone_number_valid(self, phone_number, country);
+  PhoneNumber parsed_number;
+
+  if (!parse_phone_number_string(phone_number.c_str(), country.c_str(), &parsed_number)) {
+    return Qfalse;
+  }
+
+  const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
+  return phone_util.IsValidNumberForRegion(parsed_number, country.c_str()) ? Qtrue : Qfalse;
 }
 
 Object pico_phone_is_possible_for_default_country(Object self, String phone_number) {
@@ -500,6 +515,8 @@ Object parsed_number_geographical(Object self) {
 }
 
 Object parsed_number_can_be_internationally_dialled(Object self) {
+  if (parse_failed(self)) return Qfalse;
+
   PhoneNumber *phone_number;
   TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
   const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
@@ -557,6 +574,7 @@ VALUE phone_number_initialize(int argc, VALUE *argv, VALUE self) {
 
   if (result != PhoneNumberUtil::NO_PARSING_ERROR) {
     phone_number_nullify_ivars(self);
+    parsed_number.Clear();
   }
 
   phone_number->Swap(&parsed_number);
@@ -586,35 +604,24 @@ Object is_parsed_phone_number_impossible(Object self) {
   return (bool) is_parsed_phone_number_possible(self) ? Qfalse : Qtrue;
 }
 
+// PhoneNumber#valid?: libphonenumber's IsValidNumber, which checks the number
+// against its own region. The region given to parse (or default_country) only
+// said how to read national-format digits; valid_for_country? is the check
+// against a specific region.
 Object is_parsed_phone_number_valid(Object self) {
   if (rb_ivar_defined(self, rb_intern("@valid"))) {
     return rb_iv_get(self, "@valid");
   }
 
-  VALUE input_country = rb_iv_get(self, "@input_country");
-  if (RB_NIL_P(input_country)) {
-    input_country = rb_iv_get(rb_mPicoPhone, "@default_country");
+  if (parse_failed(self)) {
+    return rb_iv_set(self, "@valid", Qfalse);
   }
 
   PhoneNumber *phone_number;
   TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
 
   const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
-
-  if (!rb_str_equal(input_country, rb_str_new_literal("ZZ"))) {
-    std::string country(StringValuePtr(input_country), RSTRING_LEN(input_country));
-    if (phone_util.IsValidNumberForRegion(*phone_number, country)) {
-      return rb_iv_set(self, "@valid", Qtrue);
-    } else {
-      return rb_iv_set(self, "@valid", Qfalse);
-    }
-  }
-
-  if (phone_util.IsValidNumber(*phone_number)) {
-    return rb_iv_set(self, "@valid", Qtrue);
-  } else {
-    return rb_iv_set(self, "@valid", Qfalse);
-  }
+  return rb_iv_set(self, "@valid", phone_util.IsValidNumber(*phone_number) ? Qtrue : Qfalse);
 }
 
 Object is_parsed_phone_number_invalid(Object self) {
@@ -687,7 +694,9 @@ static inline String format_parsed_phone_number(Object self, PhoneNumberUtil::Ph
   return (full_format && phone_number->has_extension()) ? formatted_phone_number.append(extension_prefix.c_str()).append(phone_number->extension()) : formatted_phone_number;
 }
 
-String format_parsed_number_national(Object self) {
+Object format_parsed_number_national(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   if (rb_ivar_defined(self, rb_intern("@national"))) {
     return rb_iv_get(self, "@national");
   }
@@ -695,11 +704,15 @@ String format_parsed_number_national(Object self) {
   return rb_iv_set(self, "@national", format_parsed_phone_number(self, PhoneNumberUtil::PhoneNumberFormat::NATIONAL));
 }
 
-String format_parsed_number_full_national(Object self) {
+Object format_parsed_number_full_national(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   return format_parsed_phone_number(self, PhoneNumberUtil::PhoneNumberFormat::NATIONAL, true);
 }
 
-String format_parsed_number_raw_national(Object self) {
+Object format_parsed_number_raw_national(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   if (rb_ivar_defined(self, rb_intern("@raw_national"))) {
     return rb_iv_get(self, "@raw_national");
   }
@@ -714,18 +727,24 @@ String format_parsed_number_raw_national(Object self) {
   return rb_iv_set(self, "@raw_national", rb_str_new(national_number.c_str(), national_number.size()));
 }
 
-String format_parsed_international(Object self) {
+Object format_parsed_international(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   if (rb_ivar_defined(self, rb_intern("@international"))) {
     return rb_iv_get(self, "@international");
   }
   return rb_iv_set(self, "@international", format_parsed_phone_number(self, PhoneNumberUtil::PhoneNumberFormat::INTERNATIONAL));
 }
 
-String format_parsed_full_international(Object self) {
+Object format_parsed_full_international(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   return format_parsed_phone_number(self, PhoneNumberUtil::PhoneNumberFormat::INTERNATIONAL, true);
 }
 
-String format_parsed_number_raw_international(Object self) {
+Object format_parsed_number_raw_international(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   if (rb_ivar_defined(self, rb_intern("@raw_international"))) {
     return rb_iv_get(self, "@raw_international");
   }
@@ -743,18 +762,24 @@ String format_parsed_number_raw_international(Object self) {
   return rb_iv_set(self, "@raw_international", (String) formatted_raw);
 }
 
-String format_parsed_number_e164(Object self) {
+Object format_parsed_number_e164(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   if (rb_ivar_defined(self, rb_intern("@e164"))) {
     return rb_iv_get(self, "@e164");
   }
   return rb_iv_set(self, "@e164", format_parsed_phone_number(self, PhoneNumberUtil::PhoneNumberFormat::E164));
 }
 
-String format_parsed_number_full_e164(Object self) {
+Object format_parsed_number_full_e164(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   return format_parsed_phone_number(self, PhoneNumberUtil::PhoneNumberFormat::E164, true);
 }
 
-String format_parsed_number_in_original_format(Object self) {
+Object format_parsed_number_in_original_format(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   if (rb_ivar_defined(self, rb_intern("@original_format"))) {
     return rb_iv_get(self, "@original_format");
   }
@@ -774,7 +799,9 @@ String format_parsed_number_in_original_format(Object self) {
   return rb_iv_set(self, "@original_format", rb_str_new(formatted.c_str(), formatted.size()));
 }
 
-String format_parsed_number_out_of_country(Object self, String calling_from) {
+Object format_parsed_number_out_of_country(Object self, String calling_from) {
+  if (parse_failed(self)) return Qnil;
+
   PhoneNumber *phone_number;
   TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
   const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
@@ -784,7 +811,9 @@ String format_parsed_number_out_of_country(Object self, String calling_from) {
   return rb_str_new(formatted.c_str(), formatted.size());
 }
 
-String format_parsed_number_mobile_dialing(Object self, String calling_from) {
+Object format_parsed_number_mobile_dialing(Object self, String calling_from) {
+  if (parse_failed(self)) return Qnil;
+
   PhoneNumber *phone_number;
   TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
   const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
@@ -827,27 +856,39 @@ Object parsed_number_country_code(Object self) {
   return rb_iv_set(self, "@country_code", INT2FIX(code));
 }
 
-String parsed_number_country(Object self) {
+// The region the number belongs to, as libphonenumber's GetRegionCodeForNumber
+// reports it. The region given to parse only says how to read national-format
+// digits, so it doesn't decide this: "+61435582008" parsed with "US" is "AU",
+// and "2042345678" parsed with "US" is "CA". libphonenumber reports "ZZ" when it
+// can't tell (an invalid number whose calling code several regions share), which
+// is returned as nil, the same as for input that couldn't be parsed.
+//
+// libphonenumber "only guarantees correct results for valid, full numbers": a
+// calling code used by a single region gives that region without checking the
+// digits, so an invalid "+3312345" is still "FR".
+Object parsed_number_country(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   if (rb_ivar_defined(self, rb_intern("@country"))) {
     return rb_iv_get(self, "@country");
   }
 
-  VALUE input_country = rb_iv_get(self, "@input_country");
+  PhoneNumber *phone_number;
+  TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
+  const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
 
-  if(RB_NIL_P(input_country)) {
-    PhoneNumber *phone_number;
-    std::string country;
-    TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
-    const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
-    phone_util.GetRegionCodeForCountryCode(phone_number->country_code(), &country);
+  std::string country;
+  phone_util.GetRegionCodeForNumber(*phone_number, &country);
 
-    return rb_iv_set(self, "@country", rb_str_new(country.c_str(), country.size()));
-  } else {
-    return rb_iv_set(self, "@country", input_country);
+  if (country.empty() || country == "ZZ") {
+    return rb_iv_set(self, "@country", Qnil);
   }
+  return rb_iv_set(self, "@country", rb_str_new(country.c_str(), country.size()));
 }
 
-String parsed_number_area_code(Object self) {
+Object parsed_number_area_code(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   if (rb_ivar_defined(self, rb_intern("@area_code"))) {
     return rb_iv_get(self, "@area_code");
   }
@@ -869,7 +910,9 @@ String parsed_number_area_code(Object self) {
   return rb_iv_set(self, "@area_code", rb_str_new(area_code.c_str(), area_code.size()));
 }
 
-String parsed_number_local_number(Object self) {
+Object parsed_number_local_number(Object self) {
+  if (parse_failed(self)) return Qnil;
+
   if (rb_ivar_defined(self, rb_intern("@local_number"))) {
     return rb_iv_get(self, "@local_number");
   }

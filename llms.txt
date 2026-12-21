@@ -2,7 +2,23 @@
 
 > Ruby gem wrapping Google's libphonenumber C++ library via a Rice native extension. Parses, validates, and formats phone numbers for any country, using the same engine as Android's dialer.
 
-Core API surface: module-level methods on `PicoPhone` (`.parse`, `.valid?`, `.possible?`, `.valid_for_country?`, `.supported_regions`, `.supported_types_for_region`, `.example_number`, `.convert_alpha_characters`, `.emergency_number?`, `.short_number_valid?`, `.short_number_cost`) and instance methods on the `PicoPhone::PhoneNumber` object returned by `.parse` (`#valid?`, `#possible?`, `#e164`, `#national`, `#international`, `#type`, `#country`, `#country_code`, `#area_code`, `#local_number`, `#extension`, `#possible_countries`, `#valid_countries`).
+Core API surface (every public method; each has a runnable example in the README and `@param`/`@return` docs in the YARD stubs linked below):
+
+- Module-level methods on `PicoPhone`:
+  - Parsing and validation: `.parse`, `.valid?`, `.possible?`, `.valid_for_country?`, `.possible_for_country?`, `.valid_countries`, `.possible_countries`, `.number_match`
+  - Finding numbers in text: `.find_numbers`, which returns `PicoPhone::PhoneNumberMatch` objects (`#start`, `#end_index`, `#raw_string`, `#number`)
+  - Region metadata: `.supported_regions`, `.supported_types_for_region`, `.example_number`, `.example_number_for_type`, `.country_calling_code`
+  - Vanity (alphanumeric) numbers: `.convert_alpha_characters`, `.alpha_number?`
+  - Short and emergency numbers: `.emergency_number?`, `.short_number_valid?`, `.short_number_cost`
+  - Settings: `.default_country` / `.default_country=` (the region assumed when a call gives none; defaults to `"ZZ"`, meaning none, and `nil` resets it) and `.default_extension_prefix=` (the text placed before the extension in the `full_*` formats; defaults to `";"`)
+- Instance methods on the `PicoPhone::PhoneNumber` object returned by `.parse`:
+  - Validity: `#valid?`, `#invalid?`, `#possible?`, `#impossible?`, `#possible_with_reason`, `#valid_for_country?`, `#invalid_for_country?`, `#possible_for_type?`
+  - Formatting: `#e164`, `#national`, `#international`, `#full_e164`, `#full_national`, `#full_international` (with extension), `#raw_national`, `#raw_international`, `#out_of_country_format`, `#mobile_dialing_format`, `#format_in_original_format`, `#original`, `#to_s`
+  - Parts and classification: `#country`, `#country_code`, `#area_code`, `#local_number`, `#extension`, `#has_extension?`, `#type`, `#geographical?`, `#can_be_internationally_dialled?`, `#match_type`
+  - Lookups: `#geo_name`, `#carrier_name`, `#timezones`, `#possible_countries`, `#valid_countries`
+  - Other: `#truncate`
+
+Behavior worth knowing (all as in libphonenumber): the region given to `.parse` (or `.default_country`) only says how to read digits written without a `+` country code. `#valid?` and `.valid?` check a number against the region it belongs to (`IsValidNumber`); `valid_for_country?` requires a specific region (`IsValidNumberForRegion`). `#country` is the number's own region (`GetRegionCodeForNumber`) — `PicoPhone.parse("+61435582008", "US").country` is `"AU"` — and is `nil` when the region can't be determined; it is only guaranteed for valid numbers. `.parse` never raises: for input it can't parse, `#valid?` is false and `#e164`, `#national`, `#country` and the other describing methods return `nil`.
 
 ## Docs
 

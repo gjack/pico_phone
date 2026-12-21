@@ -67,6 +67,28 @@ RSpec.describe PicoPhone do
     it "returns true for a number that is valid in the default country" do
       expect(PicoPhone.valid?("5102745656")).to be true
     end
+
+    # default_country only says how to read national-format digits; validity is
+    # libphonenumber's IsValidNumber, checked against the number's own region.
+    it "returns true for a valid number from another region written with its country code" do
+      expect(PicoPhone.valid?("+61435582008")).to be true
+    end
+
+    it "returns true for a valid national-format number from another region sharing the calling code" do
+      expect(PicoPhone.valid?("2042345678")).to be true
+    end
+
+    context "when no default country is set" do
+      before { PicoPhone.default_country = nil }
+
+      it "returns true for a valid number written with its country code" do
+        expect(PicoPhone.valid?("+61435582008")).to be true
+      end
+
+      it "returns false for a national-format number, which can't be read without a region" do
+        expect(PicoPhone.valid?("5102745656")).to be false
+      end
+    end
   end
 
   describe "valid_for_country?" do
@@ -80,6 +102,19 @@ RSpec.describe PicoPhone do
 
     it "returns true for a number that is valid in the specified country" do
       expect(PicoPhone.valid_for_country?("0435582008", "AU")).to be true
+    end
+
+    it "returns false for a valid number from another region" do
+      expect(PicoPhone.valid_for_country?("+61435582008", "US")).to be false
+      expect(PicoPhone.valid_for_country?("2042345678", "US")).to be false
+    end
+
+    it "returns true for a national-format number valid in another region it is checked against" do
+      expect(PicoPhone.valid_for_country?("2042345678", "CA")).to be true
+    end
+
+    it "returns false for the unknown region ZZ, like PhoneNumber#valid_for_country?" do
+      expect(PicoPhone.valid_for_country?("+61435582008", "ZZ")).to be false
     end
   end
 
@@ -379,6 +414,28 @@ RSpec.describe PicoPhone do
       it "returns false for an invalid phone number" do
         expect(invalid_phone_number.valid?).to be false
       end
+
+      # The region given to parse only says how to read national-format digits;
+      # validity is libphonenumber's IsValidNumber.
+      it "returns true for a valid number from another region written with its country code" do
+        expect(PicoPhone::PhoneNumber.new("+61435582008", "US").valid?).to be true
+      end
+
+      it "returns true for a valid national-format number from another region sharing the calling code" do
+        expect(PicoPhone::PhoneNumber.new("2042345678", "US").valid?).to be true
+      end
+
+      it "returns false for digits that aren't a valid number in the region they're read as" do
+        expect(PicoPhone::PhoneNumber.new("(510) 274-5556", "BR").valid?).to be false
+      end
+
+      it "uses default_country only to read national-format digits" do
+        PicoPhone.default_country = "US"
+        expect(PicoPhone::PhoneNumber.new("+61435582008").valid?).to be true
+        expect(PicoPhone::PhoneNumber.new("5102745656").valid?).to be true
+      ensure
+        PicoPhone.default_country = nil
+      end
     end
 
     describe "#invalid?" do
@@ -388,6 +445,10 @@ RSpec.describe PicoPhone do
 
       it "returns true for an invalid phone number" do
         expect(invalid_phone_number.invalid?).to be true
+      end
+
+      it "returns false for a valid number from another region than the one given" do
+        expect(PicoPhone::PhoneNumber.new("+61435582008", "US").invalid?).to be false
       end
     end
 
@@ -652,6 +713,44 @@ RSpec.describe PicoPhone do
 
         it "returns the correct country for number in BR" do
           expect(br_number.country).to eq("BR")
+        end
+      end
+
+      # The region given to parse is only a hint for reading national-format
+      # digits; country is the region the number belongs to, as libphonenumber's
+      # GetRegionCodeForNumber reports it.
+      context "when the number belongs to a different region than the one given" do
+        it "returns the region of a number written with its own country code" do
+          expect(PicoPhone::PhoneNumber.new("+61435582008", "US").country).to eq("AU")
+        end
+
+        it "returns the region of a national-format number from another region sharing the calling code" do
+          expect(PicoPhone::PhoneNumber.new("2042345678", "US").country).to eq("CA")
+        end
+
+        it "returns the region within a shared calling code rather than the code's main region" do
+          expect(PicoPhone::PhoneNumber.new("+441481256789", "GB").country).to eq("GG")
+          expect(PicoPhone::PhoneNumber.new("+441534456789", "US").country).to eq("JE")
+        end
+      end
+
+      context "when no region is given" do
+        before { PicoPhone.default_country = nil }
+
+        it "returns the number's own region rather than the calling code's main region" do
+          expect(PicoPhone::PhoneNumber.new("+12042345678").country).to eq("CA")
+          expect(PicoPhone::PhoneNumber.new("+18765550123").country).to eq("JM")
+          expect(PicoPhone::PhoneNumber.new("+441481256789").country).to eq("GG")
+        end
+      end
+
+      context "when libphonenumber cannot determine the region" do
+        it "returns nil for an invalid number whose calling code several regions share" do
+          expect(PicoPhone::PhoneNumber.new("+15555555555").country).to be_nil
+        end
+
+        it "returns the region of an invalid number whose calling code only one region uses" do
+          expect(PicoPhone::PhoneNumber.new("+3312345").country).to eq("FR")
         end
       end
     end
@@ -1124,6 +1223,43 @@ RSpec.describe PicoPhone do
           valid = PicoPhone::PhoneNumber.new("5102745155", "US")
           expect(valid.possible?).to be true
           expect(valid.valid?).to be true
+        end
+      end
+
+      # Every input here fails to parse. Methods that describe the number
+      # return nil rather than raising or formatting an empty number.
+      [nil, "not a phone number", "", "+"].each do |input|
+        context "when #{input.inspect} cannot be parsed" do
+          let(:phone) { PicoPhone::PhoneNumber.new(input, "US") }
+
+          %i[
+            e164 national international raw_national raw_international
+            full_e164 full_national full_international format_in_original_format
+            country area_code local_number
+          ].each do |method_name|
+            it "returns nil for #{method_name}" do
+              expect(phone.public_send(method_name)).to be_nil
+            end
+          end
+
+          it "returns nil for out_of_country_format" do
+            expect(phone.out_of_country_format("GB")).to be_nil
+          end
+
+          it "returns nil for mobile_dialing_format" do
+            expect(phone.mobile_dialing_format("US")).to be_nil
+          end
+
+          it "returns false for can_be_internationally_dialled?" do
+            expect(phone.can_be_internationally_dialled?).to be false
+          end
+
+          it "returns nil when the extension prefix is set" do
+            PicoPhone.default_extension_prefix = " ext. "
+            expect(phone.full_e164).to be_nil
+          ensure
+            PicoPhone.default_extension_prefix = nil
+          end
         end
       end
     end
