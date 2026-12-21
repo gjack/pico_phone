@@ -863,6 +863,16 @@ Object parsed_number_country_code(Object self) {
   return rb_iv_set(self, "@country_code", INT2FIX(code));
 }
 
+// The region the number belongs to, as libphonenumber's GetRegionCodeForNumber
+// reports it. The region given to parse only says how to read national-format
+// digits, so it doesn't decide this: "+61435582008" parsed with "US" is "AU",
+// and "2042345678" parsed with "US" is "CA". libphonenumber reports "ZZ" when it
+// can't tell (an invalid number whose calling code several regions share), which
+// is returned as nil, the same as for input that couldn't be parsed.
+//
+// libphonenumber "only guarantees correct results for valid, full numbers": a
+// calling code used by a single region gives that region without checking the
+// digits, so an invalid "+3312345" is still "FR".
 Object parsed_number_country(Object self) {
   if (parse_failed(self)) return Qnil;
 
@@ -870,19 +880,17 @@ Object parsed_number_country(Object self) {
     return rb_iv_get(self, "@country");
   }
 
-  VALUE input_country = rb_iv_get(self, "@input_country");
+  PhoneNumber *phone_number;
+  TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
+  const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
 
-  if(RB_NIL_P(input_country)) {
-    PhoneNumber *phone_number;
-    std::string country;
-    TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
-    const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
-    phone_util.GetRegionCodeForCountryCode(phone_number->country_code(), &country);
+  std::string country;
+  phone_util.GetRegionCodeForNumber(*phone_number, &country);
 
-    return rb_iv_set(self, "@country", rb_str_new(country.c_str(), country.size()));
-  } else {
-    return rb_iv_set(self, "@country", input_country);
+  if (country.empty() || country == "ZZ") {
+    return rb_iv_set(self, "@country", Qnil);
   }
+  return rb_iv_set(self, "@country", rb_str_new(country.c_str(), country.size()));
 }
 
 Object parsed_number_area_code(Object self) {

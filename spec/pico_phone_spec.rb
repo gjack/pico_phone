@@ -654,6 +654,44 @@ RSpec.describe PicoPhone do
           expect(br_number.country).to eq("BR")
         end
       end
+
+      # The region given to parse is only a hint for reading national-format
+      # digits; country is the region the number belongs to, as libphonenumber's
+      # GetRegionCodeForNumber reports it.
+      context "when the number belongs to a different region than the one given" do
+        it "returns the region of a number written with its own country code" do
+          expect(PicoPhone::PhoneNumber.new("+61435582008", "US").country).to eq("AU")
+        end
+
+        it "returns the region of a national-format number from another region sharing the calling code" do
+          expect(PicoPhone::PhoneNumber.new("2042345678", "US").country).to eq("CA")
+        end
+
+        it "returns the region within a shared calling code rather than the code's main region" do
+          expect(PicoPhone::PhoneNumber.new("+441481256789", "GB").country).to eq("GG")
+          expect(PicoPhone::PhoneNumber.new("+441534456789", "US").country).to eq("JE")
+        end
+      end
+
+      context "when no region is given" do
+        before { PicoPhone.default_country = nil }
+
+        it "returns the number's own region rather than the calling code's main region" do
+          expect(PicoPhone::PhoneNumber.new("+12042345678").country).to eq("CA")
+          expect(PicoPhone::PhoneNumber.new("+18765550123").country).to eq("JM")
+          expect(PicoPhone::PhoneNumber.new("+441481256789").country).to eq("GG")
+        end
+      end
+
+      context "when libphonenumber cannot determine the region" do
+        it "returns nil for an invalid number whose calling code several regions share" do
+          expect(PicoPhone::PhoneNumber.new("+15555555555").country).to be_nil
+        end
+
+        it "returns the region of an invalid number whose calling code only one region uses" do
+          expect(PicoPhone::PhoneNumber.new("+3312345").country).to eq("FR")
+        end
+      end
     end
 
     describe "#area_code" do
