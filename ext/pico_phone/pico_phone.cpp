@@ -92,30 +92,15 @@ String pico_phone_get_default_country(Object self) {
   return self.iv_get("@default_country");
 }
 
-Object is_phone_number_valid(Object self, String str, String cc) {
-  std::string phone_number = str.c_str();
-  std::string country = cc.c_str();
-
-  if (country.empty() || phone_number.empty()) {
-    return Qfalse;
+// Parses +str+, reading national-format digits as a number from +region+.
+// Returns false when it can't be parsed.
+static bool parse_phone_number_string(const std::string &str, const std::string &region, PhoneNumber *parsed_number) {
+  if (region.empty() || str.empty()) {
+    return false;
   }
 
-  PhoneNumber parsed_number;
   const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
-
-  auto result = phone_util.ParseAndKeepRawInput(phone_number, country, &parsed_number);
-
-  if (result != PhoneNumberUtil::NO_PARSING_ERROR) {
-    return Qfalse;
-  }
-
-  if (country == "ZZ" && phone_util.IsValidNumber(parsed_number)) {
-    return Qtrue;
-  } else if (phone_util.IsValidNumberForRegion(parsed_number, country)) {
-    return Qtrue;
-  } else {
-    return Qfalse;
-  }
+  return phone_util.ParseAndKeepRawInput(str, region, parsed_number) == PhoneNumberUtil::NO_PARSING_ERROR;
 }
 
 Object is_phone_number_possible(Object self, String str, String cc) {
@@ -138,13 +123,32 @@ Object is_phone_number_possible(Object self, String str, String cc) {
   }
 }
 
+// PicoPhone.valid?: libphonenumber's IsValidNumber, which checks the number
+// against its own region. default_country only says how to read national-format
+// digits, so a valid number from another region is valid too.
 Object pico_phone_is_valid_for_default_country(Object self, String phone_number) {
   String country = self.iv_get("@default_country");
-  return is_phone_number_valid(self, phone_number, country);
+  PhoneNumber parsed_number;
+
+  if (!parse_phone_number_string(phone_number.c_str(), country.c_str(), &parsed_number)) {
+    return Qfalse;
+  }
+
+  const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
+  return phone_util.IsValidNumber(parsed_number) ? Qtrue : Qfalse;
 }
 
+// PicoPhone.valid_for_country?: libphonenumber's IsValidNumberForRegion, so the
+// number has to be valid for +country+ specifically ("ZZ" is never a match).
 Object pico_phone_is_valid_for_country(Object self, String phone_number, String country) {
-  return is_phone_number_valid(self, phone_number, country);
+  PhoneNumber parsed_number;
+
+  if (!parse_phone_number_string(phone_number.c_str(), country.c_str(), &parsed_number)) {
+    return Qfalse;
+  }
+
+  const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
+  return phone_util.IsValidNumberForRegion(parsed_number, country.c_str()) ? Qtrue : Qfalse;
 }
 
 Object pico_phone_is_possible_for_default_country(Object self, String phone_number) {
@@ -600,35 +604,24 @@ Object is_parsed_phone_number_impossible(Object self) {
   return (bool) is_parsed_phone_number_possible(self) ? Qfalse : Qtrue;
 }
 
+// PhoneNumber#valid?: libphonenumber's IsValidNumber, which checks the number
+// against its own region. The region given to parse (or default_country) only
+// said how to read national-format digits; valid_for_country? is the check
+// against a specific region.
 Object is_parsed_phone_number_valid(Object self) {
   if (rb_ivar_defined(self, rb_intern("@valid"))) {
     return rb_iv_get(self, "@valid");
   }
 
-  VALUE input_country = rb_iv_get(self, "@input_country");
-  if (RB_NIL_P(input_country)) {
-    input_country = rb_iv_get(rb_mPicoPhone, "@default_country");
+  if (parse_failed(self)) {
+    return rb_iv_set(self, "@valid", Qfalse);
   }
 
   PhoneNumber *phone_number;
   TypedData_Get_Struct(self, PhoneNumber, &phone_number_type, phone_number);
 
   const PhoneNumberUtil &phone_util(*PhoneNumberUtil::GetInstance());
-
-  if (!rb_str_equal(input_country, rb_str_new_literal("ZZ"))) {
-    std::string country(StringValuePtr(input_country), RSTRING_LEN(input_country));
-    if (phone_util.IsValidNumberForRegion(*phone_number, country)) {
-      return rb_iv_set(self, "@valid", Qtrue);
-    } else {
-      return rb_iv_set(self, "@valid", Qfalse);
-    }
-  }
-
-  if (phone_util.IsValidNumber(*phone_number)) {
-    return rb_iv_set(self, "@valid", Qtrue);
-  } else {
-    return rb_iv_set(self, "@valid", Qfalse);
-  }
+  return rb_iv_set(self, "@valid", phone_util.IsValidNumber(*phone_number) ? Qtrue : Qfalse);
 }
 
 Object is_parsed_phone_number_invalid(Object self) {
