@@ -63,19 +63,27 @@ task "native:compile" => "native:deps" do
   puts "\nStaged native extension for Ruby ABI series #{abi} at #{bucket_dir}/pico_phone.#{dlext}"
 end
 
+# The platform a native gem built on this machine is published for. Linux gems name their libc
+# on both sides: on a musl system, RubyGems before 4.1 counts a plain "<cpu>-linux" gem as
+# installable alongside the "<cpu>-linux-musl" one, and a `gem install` without a version can
+# then pick the glibc gem, which fails to load there. RubyGems never offers a "-linux-gnu" gem on
+# musl, and it matches "-linux-gnu" on glibc from 3.3.22 on, older than the RubyGems any
+# supported Ruby ships.
+def native_platform
+  if RUBY_PLATFORM.include?("darwin")
+    "arm64-darwin"
+  elsif RUBY_PLATFORM.include?("musl")
+    "#{RbConfig::CONFIG['host_cpu']}-linux-musl"
+  else
+    "#{RbConfig::CONFIG['host_cpu']}-linux-gnu"
+  end
+end
+
 desc "Package every currently-staged per-ABI-series binary for this platform into one native gem"
 task "native:package" do
   require "rubygems/package"
 
-  platform_str = if RUBY_PLATFORM.include?("darwin")
-    "arm64-darwin"
-  elsif RUBY_PLATFORM.include?("musl")
-    # Must be distinguished from the glibc build below -- RubyGems/Bundler use this
-    # suffix to avoid installing a glibc-linked binary on a musl system (or vice versa).
-    "#{RbConfig::CONFIG['host_cpu']}-linux-musl"
-  else
-    "#{RbConfig::CONFIG['host_cpu']}-linux"
-  end
+  platform_str = native_platform
 
   dlext = RbConfig::CONFIG["DLEXT"]
   bucket_files = Dir.glob("lib/pico_phone/*/pico_phone.#{dlext}").sort
@@ -134,13 +142,7 @@ task "native:package_ca" do
           "Run `gem update --system`."
   end
 
-  platform_str = if RUBY_PLATFORM.include?("darwin")
-    "arm64-darwin"
-  elsif RUBY_PLATFORM.include?("musl")
-    "#{RbConfig::CONFIG['host_cpu']}-linux-musl"
-  else
-    "#{RbConfig::CONFIG['host_cpu']}-linux"
-  end
+  platform_str = native_platform
 
   dlext = RbConfig::CONFIG["DLEXT"]
   bucket_files = Dir.glob("lib/pico_phone/*/pico_phone.#{dlext}").sort

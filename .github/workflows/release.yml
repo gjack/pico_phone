@@ -181,7 +181,7 @@ jobs:
   # libstdc++ 3.4.30 (GCC 12), i.e. Debian 12+ and Ubuntu 22.04+. Same docker-run pattern as
   # the musl jobs below, and for the same reason (no job-level `container:`).
   build-native-linux:
-    name: Native gem — x86_64-linux
+    name: Native gem — x86_64-linux-gnu
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -274,7 +274,7 @@ jobs:
             ruby:3.4-slim rubylang/ruby:3.4-noble
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gem-x86_64-linux
+          name: gem-x86_64-linux-gnu
           path: pkg/pico_phone-*.gem
       # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
       - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
@@ -295,11 +295,11 @@ jobs:
             ruby:3.4-slim-bookworm ruby:4.0-slim-bookworm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ca-gem-x86_64-linux
+          name: ca-gem-x86_64-linux-gnu
           path: pkg/ca/pico_phone-*.gem
 
   build-native-linux-arm:
-    name: Native gem — aarch64-linux
+    name: Native gem — aarch64-linux-gnu
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -392,7 +392,7 @@ jobs:
             ruby:3.4-slim rubylang/ruby:3.4-noble
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gem-aarch64-linux
+          name: gem-aarch64-linux-gnu
           path: pkg/pico_phone-*.gem
       # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
       - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
@@ -413,7 +413,7 @@ jobs:
             ruby:3.4-slim-bookworm ruby:4.0-slim-bookworm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ca-gem-aarch64-linux
+          name: ca-gem-aarch64-linux-gnu
           path: pkg/ca/pico_phone-*.gem
 
   # These two musl jobs (like the glibc jobs above) deliberately don't use GitHub Actions'
@@ -713,7 +713,10 @@ jobs:
   # *published* gem the way users do -- `gem install` and Bundler choosing the gem themselves --
   # and runs the same checks as the smoke tests above, on both kinds of client: the stock
   # RubyGems in bare images (must keep getting the fat gem) and an upgraded RubyGems 4.1 (must
-  # get the content-addressable gem for its Ruby). If this fails, the release is broken for some
+  # get the content-addressable gem for its Ruby). The stock-RubyGems step also checks that each
+  # image's RubyGems considers only the source gem and its own Linux gem installable, and for a
+  # release (not a prerelease) that a `gem install` without a version works -- see
+  # check_installable_platforms.rb and verify_install.sh. If this fails, the release is broken for some
   # users: yank it (`gem yank pico_phone -v <version> --platform <platform>`) and investigate.
   # Runs on both architectures' runners.
   verify-published:
