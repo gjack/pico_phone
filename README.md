@@ -552,6 +552,13 @@ The static Linux runs compile abseil, protobuf, ICU, and libphonenumber from sou
 
 The `portable` runs are the ones that match how the glibc release gems are built: inside a Debian 12 container, so the resulting binary only needs glibc 2.34 / libstdc++ 3.4.30 (the versions `verify_docker.sh` asserts as its floor; keep them in sync with the platform line in [Installation](#installation)). They then install the packaged gem into bare `ruby:slim` images with no ICU and no compiler and exercise it (`smoke_packaged_gem.sh`), because a passing spec suite on the build machine can't tell you whether the shipped artifact loads elsewhere.
 
+Releases also publish a content-addressable gem per Ruby version (see [Installation](#installation)). Changes to how gems are packaged or released should also run `verify_docker_ca.sh`, which builds those gems for glibc and musl on arm64 and x86_64 and installs each into bare images with an upgraded RubyGems 4.1 (`smoke_packaged_gem_ca.sh`):
+
+```bash
+bash verify_docker_ca.sh        # glibc + musl, arm64 + x86_64
+bash verify_docker_ca.sh arm64  # one architecture only
+```
+
 ## Contributing
 
 Bug reports and pull requests are welcome on GitHub at https://github.com/gjack/pico_phone.
