@@ -4,21 +4,48 @@
 # All methods are defined in ext/pico_phone/pico_phone.cpp via Rice.
 
 module PicoPhone
+  # @!method self.default_country
+  #   The region assumed when a number is parsed or checked without one: by {.parse}
+  #   and {PhoneNumber#initialize} when no region is given, and by {.valid?} and
+  #   {.possible?}. This is a process-wide setting.
+  #   @return [String] ISO 3166-1 alpha-2 region code, or "ZZ" (the default) for none
+
+  # @!method self.default_country=(region)
+  #   Set the region returned by {.default_country}.
+  #   @param region [String, nil] ISO 3166-1 alpha-2 region code; nil resets it to "ZZ"
+  #   @return [void]
+
+  # @!method self.default_extension_prefix=(prefix)
+  #   Set the text placed between the number and its extension by
+  #   {PhoneNumber#full_e164}, {PhoneNumber#full_national} and
+  #   {PhoneNumber#full_international}. This is a process-wide setting.
+  #   @param prefix [String, nil] e.g. " ext. "; nil resets it to ";" (the default)
+  #   @return [void]
+
   # @!method self.parse(string, region = nil)
   #   Parse a phone number string into a PhoneNumber object.
   #   @param string [String] raw phone number input
-  #   @param region [String, nil] ISO 3166-1 alpha-2 region hint (e.g. "US")
+  #   @param region [String, nil] ISO 3166-1 alpha-2 region hint (e.g. "US");
+  #     nil uses {.default_country}
   #   @return [PhoneNumber]
 
   # @!method self.valid?(string)
+  #   Whether the string is a valid phone number (libphonenumber's IsValidNumber),
+  #   checked against the region the number belongs to. Digits written without a
+  #   "+" country code are read as a number from {.default_country}; a valid number
+  #   from another region is valid too. Use {.valid_for_country?} to require a region.
   #   @param string [String]
   #   @return [Boolean]
 
   # @!method self.possible?(string)
+  #   Whether the string has a plausible length for a phone number. A number without a
+  #   "+" country code is read as a number from {.default_country}.
   #   @param string [String]
   #   @return [Boolean]
 
   # @!method self.valid_for_country?(string, region)
+  #   Whether the string is a valid number for +region+ specifically
+  #   (libphonenumber's IsValidNumberForRegion). Always false for "ZZ".
   #   @param string [String]
   #   @param region [String] ISO 3166-1 alpha-2 region code
   #   @return [Boolean]
@@ -119,11 +146,20 @@ module PicoPhone
     def number; end
   end
 
+  # A parsed phone number, returned by {PicoPhone.parse} and
+  # {PhoneNumberMatch#number}. Parsing never raises: when the input can't be
+  # parsed, {#valid?} and {#possible?} are false and the methods that describe
+  # the number ({#e164}, {#national}, {#country}, ...) return nil.
   class PhoneNumber
     # @param string [String, nil] raw phone number input
-    # @param region [String, nil] ISO 3166-1 alpha-2 region hint (e.g. "US")
+    # @param region [String, nil] ISO 3166-1 alpha-2 region hint (e.g. "US");
+    #   nil uses {PicoPhone.default_country}
     def initialize(string, region = nil); end
 
+    # Whether this is a valid phone number (libphonenumber's IsValidNumber), checked
+    # against the region it belongs to. The region given to {PicoPhone.parse} only
+    # says how to read national-format digits; use {#valid_for_country?} to require
+    # a specific region.
     # @return [Boolean]
     def valid?; end
 
@@ -141,13 +177,13 @@ module PicoPhone
     #   :invalid_country_code, or :invalid_length
     def possible_with_reason; end
 
-    # @return [String] e.g. "(510) 274-5656"
+    # @return [String, nil] e.g. "(510) 274-5656"; nil if the input couldn't be parsed
     def national; end
 
-    # @return [String] e.g. "+1 510-274-5656"
+    # @return [String, nil] e.g. "+1 510-274-5656"; nil if the input couldn't be parsed
     def international; end
 
-    # @return [String] e.g. "+15102745656"
+    # @return [String, nil] e.g. "+15102745656"; nil if the input couldn't be parsed
     def e164; end
 
     # @return [String, nil]
@@ -157,32 +193,40 @@ module PicoPhone
     def has_extension?; end
 
     # National format with extension appended using the configured prefix.
-    # @return [String]
+    # @return [String, nil] nil if the input couldn't be parsed
     def full_national; end
 
     # International format with extension appended using the configured prefix.
-    # @return [String]
+    # @return [String, nil] nil if the input couldn't be parsed
     def full_international; end
 
     # E.164 format with extension appended using the configured prefix.
-    # @return [String]
+    # @return [String, nil] nil if the input couldn't be parsed
     def full_e164; end
 
     # @return [Integer] e.g. 1 for US/CA, 61 for AU
     def country_code; end
 
-    # @return [String] ISO 3166-1 alpha-2 region code (e.g. "US")
+    # The region the number belongs to (libphonenumber's GetRegionCodeForNumber),
+    # not the region given to {PicoPhone.parse}: "+61435582008" parsed with "US" is
+    # "AU". As in libphonenumber, only guaranteed for valid numbers: an invalid
+    # number whose calling code only one region uses still reports that region.
+    # Don't pass a nil result back as a region: {PicoPhone.parse} reads a nil
+    # region as {PicoPhone.default_country}.
+    # @return [String, nil] ISO 3166-1 alpha-2 region code (e.g. "US"); nil when the
+    #   region can't be determined or the input couldn't be parsed
     def country; end
 
-    # @return [String] geographic area code digits, or empty string if none
+    # @return [String, nil] geographic area code digits, or empty string if none;
+    #   nil if the input couldn't be parsed
     def area_code; end
 
     # National significant number as plain digits, no formatting punctuation.
-    # @return [String]
+    # @return [String, nil] nil if the input couldn't be parsed
     def raw_national; end
 
     # International number digits with calling code, no formatting punctuation.
-    # @return [String]
+    # @return [String, nil] nil if the input couldn't be parsed
     def raw_international; end
 
     # @return [Symbol] :fixed_line, :mobile, :fixed_line_or_mobile, :toll_free,
@@ -192,7 +236,7 @@ module PicoPhone
 
     # Subscriber number after the area code. Returns the full national number when
     # there is no geographic area code (e.g. mobile numbers in AU).
-    # @return [String]
+    # @return [String, nil] nil if the input couldn't be parsed
     def local_number; end
 
     # Text description of the geographic area the number is from (e.g. a city
@@ -222,6 +266,8 @@ module PicoPhone
     # @return [Array<String>]
     def timezones; end
 
+    # Whether this is a valid number for +region+ specifically (libphonenumber's
+    # IsValidNumberForRegion).
     # @param region [String] ISO 3166-1 alpha-2 region code
     # @return [Boolean]
     def valid_for_country?(region); end
@@ -240,17 +286,18 @@ module PicoPhone
     def to_s; end
 
     # Format using the same style (international vs. national) as the original input.
-    # @return [String]
+    # @return [String, nil] nil if the input couldn't be parsed
     def format_in_original_format; end
 
     # Format the number as it would be dialed from outside its home country.
     # @param region [String] ISO 3166-1 alpha-2 region of the caller
-    # @return [String]
+    # @return [String, nil] nil if the input couldn't be parsed
     def out_of_country_format(region); end
 
     # Format the number for convenient dialing on a mobile device in the given region.
     # @param region [String] ISO 3166-1 alpha-2 region of the caller
-    # @return [String]
+    # @return [String, nil] empty when the number can't be dialled from +region+;
+    #   nil if the input couldn't be parsed
     def mobile_dialing_format(region); end
 
     # Regions that could own this number based on length (unambiguous codes) or
@@ -281,7 +328,8 @@ module PicoPhone
     # @return [Boolean]
     def possible_for_type?(type); end
 
-    # False for numbers that only work within their own country.
+    # False for numbers that only work within their own country, and for input that
+    # couldn't be parsed.
     # @return [Boolean]
     def can_be_internationally_dialled?; end
 
