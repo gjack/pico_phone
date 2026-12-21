@@ -1126,6 +1126,43 @@ RSpec.describe PicoPhone do
           expect(valid.valid?).to be true
         end
       end
+
+      # Every input here fails to parse. Methods that describe the number
+      # return nil rather than raising or formatting an empty number.
+      [nil, "not a phone number", "", "+"].each do |input|
+        context "when #{input.inspect} cannot be parsed" do
+          let(:phone) { PicoPhone::PhoneNumber.new(input, "US") }
+
+          %i[
+            e164 national international raw_national raw_international
+            full_e164 full_national full_international format_in_original_format
+            country area_code local_number
+          ].each do |method_name|
+            it "returns nil for #{method_name}" do
+              expect(phone.public_send(method_name)).to be_nil
+            end
+          end
+
+          it "returns nil for out_of_country_format" do
+            expect(phone.out_of_country_format("GB")).to be_nil
+          end
+
+          it "returns nil for mobile_dialing_format" do
+            expect(phone.mobile_dialing_format("US")).to be_nil
+          end
+
+          it "returns false for can_be_internationally_dialled?" do
+            expect(phone.can_be_internationally_dialled?).to be false
+          end
+
+          it "returns nil when the extension prefix is set" do
+            PicoPhone.default_extension_prefix = " ext. "
+            expect(phone.full_e164).to be_nil
+          ensure
+            PicoPhone.default_extension_prefix = nil
+          end
+        end
+      end
     end
   end
 end
