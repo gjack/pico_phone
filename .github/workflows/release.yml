@@ -713,7 +713,10 @@ jobs:
   # *published* gem the way users do -- `gem install` and Bundler choosing the gem themselves --
   # and runs the same checks as the smoke tests above, on both kinds of client: the stock
   # RubyGems in bare images (must keep getting the fat gem) and an upgraded RubyGems 4.1 (must
-  # get the content-addressable gem for its Ruby). If this fails, the release is broken for some
+  # get the content-addressable gem for its Ruby). The stock-RubyGems step also checks that each
+  # image's RubyGems considers only the source gem and its own Linux gem installable, and for a
+  # release (not a prerelease) that a `gem install` without a version works -- see
+  # check_installable_platforms.rb and verify_install.sh. If this fails, the release is broken for some
   # users: yank it (`gem yank pico_phone -v <version> --platform <platform>`) and investigate.
   # Runs on both architectures' runners.
   verify-published:

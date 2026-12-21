@@ -14,15 +14,18 @@
 #   bash verify_install.sh --rubygems <version> [arm64|amd64]
 #       AFTER publishing. Installs the real thing from rubygems.org twice per image -- `gem
 #       install` and Bundler -- letting them choose the platform gem themselves, reports which
-#       one they picked, and runs smoke_check.rb. This is the check for "people who run gem
-#       install pico_phone get something that works"; run it right after a release so a bad
-#       one can be yanked quickly.
+#       one they picked, and runs smoke_check.rb. It also checks that RubyGems considers only
+#       the source gem and the one matching Linux gem installable on the image
+#       (check_installable_platforms.rb), and, for a release rather than a prerelease, that a
+#       `gem install` without a version gets that release and it works. This is the check for
+#       "people who run gem install pico_phone get something that works"; run it right after
+#       a release so a bad one can be yanked quickly.
 #
 # Override the image list with IMAGES="img1 img2 ...". Architecture defaults to the host's; the
 # other one runs under emulation (slow).
 set -uo pipefail
 
-usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 MODE="${1:-}"; shift || true
 case "$MODE" in
@@ -53,7 +56,7 @@ if [ -z "${IMAGES:-}" ]; then
   IMAGES="$IMAGES ruby:3.4-slim rubylang/ruby:3.4-noble"
 fi
 
-MOUNTS=(-v "$HERE/smoke_check.rb:/smoke_check.rb:ro")
+MOUNTS=(-v "$HERE/smoke_check.rb:/smoke_check.rb:ro" -v "$HERE/check_installable_platforms.rb:/check_installable_platforms.rb:ro")
 [ -n "$INDEX_DIR" ] && MOUNTS+=(-v "$INDEX_DIR:/idx:ro")
 
 FAILED=0
@@ -69,7 +72,7 @@ echo "   -- gem install"
 if [ -n "${PICO_INDEX:-}" ]; then
   # Install the gem built for this exact platform (see the header: selection is only tested
   # with --rubygems).
-  plat=$(ruby -e 'print Gem::Platform.local.to_s.sub(/-gnu$/, "")')
+  plat=$(ruby -e 'l = Gem::Platform.local; print "#{l.cpu}-#{l.os}-#{l.version || "gnu"}"')
   gem install --local "/idx/gems/pico_phone-$PICO_VERSION-$plat.gem" --no-document >/dev/null
 else
   gem install pico_phone -v "$PICO_VERSION" --no-document >/dev/null
@@ -77,6 +80,23 @@ fi
 echo "   installed: $(gem list pico_phone | tail -1)"
 (cd / && ruby /smoke_check.rb)
 [ -n "${PICO_INDEX:-}" ] && exit 0
+
+echo "   -- platforms RubyGems would install"
+ruby /check_installable_platforms.rb
+
+if ruby -e 'exit !Gem::Version.new(ENV["PICO_VERSION"]).prerelease?'; then
+  # A release (not a prerelease) is also what a plain `gem install pico_phone` gets.
+  echo "   -- gem install without a version"
+  gem uninstall -a -x -I pico_phone >/dev/null
+  gem install pico_phone --no-document >/dev/null
+  installed=$(ruby -e 'print Gem::Specification.find_by_name("pico_phone").full_name')
+  echo "   installed: $installed"
+  case "$installed" in
+    "pico_phone-$PICO_VERSION" | "pico_phone-$PICO_VERSION"-*) ;;
+    *) echo "   ERROR: expected pico_phone $PICO_VERSION" >&2; exit 1 ;;
+  esac
+  (cd / && ruby /smoke_check.rb)
+fi
 
 echo "   -- bundle install"
 mkdir -p /app && cd /app
