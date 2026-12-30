@@ -20,13 +20,13 @@ Or install directly:
 gem install pico_phone
 ```
 
-Pre-compiled native gems are available for `arm64-darwin` (Apple Silicon Macs), `x86_64-linux-gnu` and `aarch64-linux-gnu` (glibc 2.34 or newer: Debian 12+, Ubuntu 22.04+, and similar), and `x86_64-linux-musl` and `aarch64-linux-musl` (Alpine and similar), for Ruby 3.1–3.4 and 4.0. On these platforms and Ruby versions, no system libraries or compiler are required — Bundler will select the right binary automatically.
+Pre-compiled native gems are available for `arm64-darwin` (Apple Silicon Macs), `x86_64-linux-gnu` and `aarch64-linux-gnu` (glibc 2.34 or newer: Debian 12+, Ubuntu 22.04+, and similar), and `x86_64-linux-musl` and `aarch64-linux-musl` (Alpine and similar), for Ruby 3.2–3.4, 4.0 and 4.1. On these platforms and Ruby versions, no system libraries or compiler are required — Bundler will select the right binary automatically.
 
-With RubyGems/Bundler 4.1.0 or newer, each of these platforms also has a smaller [content-addressable gem](https://blog.rubygems.org/2026/11/16/whats-new-rubygems-bundler-4-1.html) per Ruby version (3.2 and newer) that carries only the binary for that Ruby, and RubyGems and Bundler select it automatically. Older RubyGems and Bundler skip those and install the regular gem, which bundles binaries for every supported Ruby. Nothing needs configuring either way; `gem update --system` is all it takes to get the smaller download.
+With RubyGems/Bundler 4.1.0 or newer, each of these platforms also has a smaller [content-addressable gem](https://blog.rubygems.org/2026/11/16/whats-new-rubygems-bundler-4-1.html) per Ruby version that carries only the binary for that Ruby, and RubyGems and Bundler select it automatically. Older RubyGems and Bundler skip those and install the regular gem, which bundles binaries for every supported Ruby. Nothing needs configuring either way; `gem update --system` is all it takes to get the smaller download.
 
 RubyGems and Bundler pick a gem by CPU, OS and libc name only, so on a glibc distro older than the versions above (for example RHEL/Alma/Rocky 9 or Amazon Linux 2023) they will still select the precompiled gem, which then fails to load. Force the source build there instead — `gem install pico_phone --platform ruby`, or `bundle config set force_ruby_platform true` for Bundler — after installing libphonenumber as described below.
 
-On other platforms, and on Ruby versions outside that list (the precompiled gems declare exactly the Ruby versions they carry binaries for), the gem compiles from source and requires libphonenumber:
+On other platforms, and on Ruby versions outside that list (the precompiled gems declare exactly the Ruby versions they carry binaries for), the gem compiles from source, which needs Ruby 3.2 or newer and libphonenumber:
 
 ```
 # macOS

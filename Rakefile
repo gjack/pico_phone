@@ -92,7 +92,7 @@ task "native:package" do
   end
 
   # Limit the fat gem to the Ruby series it actually carries binaries for. lib/pico_phone.rb only
-  # loads an exact-match bucket, so on any other Ruby (3.0 today, 4.1 once it ships) this gem
+  # loads an exact-match bucket, so on any other Ruby (e.g. a new minor this release predates) this gem
   # could only fail with a LoadError. Capped, RubyGems/Bundler skip it on those Rubies and fall
   # back to the source gem, which compiles against the local Ruby.
   abis = bucket_files.map { |f| Gem::Version.new(File.basename(File.dirname(f))) }.sort
@@ -127,13 +127,9 @@ task "native:build" => ["native:compile", "native:package"]
 # (into pkg/ca/, kept apart so pkg/pico_phone-*.gem globs only ever match the fat gem). Each CA
 # gem declares required_rubygems_version >= 4.1.0.a, so older clients never select one and keep
 # resolving to the fat gem.
-#
-# RubyGems 4.1 itself needs Ruby >= 3.2, so a CA gem for an older ABI could never be installed:
-# those buckets are skipped here and remain covered by the fat gem only.
-CA_MIN_RUBY_ABI = Gem::Version.new("3.2")
 
-desc "Package every currently-staged per-ABI-series binary (Ruby >= #{CA_MIN_RUBY_ABI}) into its " \
-     "own content-addressable gem under pkg/ca/ (requires RubyGems >= 4.1.0)"
+desc "Package every currently-staged per-ABI-series binary into its own content-addressable gem " \
+     "under pkg/ca/ (requires RubyGems >= 4.1.0)"
 task "native:package_ca" do
   require "rubygems/package"
 
@@ -149,15 +145,6 @@ task "native:package_ca" do
   if bucket_files.empty?
     abort "No compiled binaries found under lib/pico_phone/*/ — run native:compile (once per target Ruby) first"
   end
-
-  skipped, bucket_files = bucket_files.partition do |f|
-    Gem::Version.new(File.basename(File.dirname(f))) < CA_MIN_RUBY_ABI
-  end
-  skipped.each do |f|
-    puts "Skipping Ruby ABI #{File.basename(File.dirname(f))}: RubyGems 4.1 needs Ruby >= #{CA_MIN_RUBY_ABI} " \
-         "(the fat gem still covers it)"
-  end
-  abort "No Ruby >= #{CA_MIN_RUBY_ABI} binaries staged under lib/pico_phone/*/" if bucket_files.empty?
 
   mkdir_p "pkg/ca"
   bucket_files.each do |bucket_file|
