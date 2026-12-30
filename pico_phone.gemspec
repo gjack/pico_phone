@@ -14,7 +14,7 @@ Gem::Specification.new do |spec|
     "as Android's dialer and delivers native C++ performance for high-throughput server-side use."
   spec.homepage = "https://github.com/gjack/pico_phone"
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 3.0.0"
+  spec.required_ruby_version = ">= 3.2.0"
 
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = "https://github.com/gjack/pico_phone"

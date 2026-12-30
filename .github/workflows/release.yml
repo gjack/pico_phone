@@ -29,13 +29,6 @@ jobs:
 
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
-          ruby-version: '3.1'
-          bundler-cache: true
-      - name: Compile native extension (Ruby 3.1)
-        run: bundle exec rake native:compile
-
-      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
-        with:
           ruby-version: '3.2'
           bundler-cache: true
       - name: Compile native extension (Ruby 3.2)
@@ -64,15 +57,6 @@ jobs:
 
       - name: Package fat native gem
         run: bundle exec rake native:package
-      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
-        with:
-          ruby-version: '3.1'
-      - name: Smoke-test the packaged gem (Ruby 3.1)
-        working-directory: ${{ runner.temp }}
-        run: |
-          gem install rice -v '~> 4.3' --no-document
-          gem install --local "$GITHUB_WORKSPACE"/pkg/pico_phone-*.gem --no-document
-          ruby "$GITHUB_WORKSPACE/smoke_check.rb"
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.2'
@@ -119,7 +103,7 @@ jobs:
         with:
           ruby-version: '4.0'
           bundler-cache: true
-      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+      - name: Package content-addressable native gems (one per Ruby ABI)
         run: |
           gem update --system --no-document
           bundle exec rake native:package_ca
@@ -190,9 +174,9 @@ jobs:
           path: ext/pico_phone/vendor/install
           key: native-deps-linux-x86_64-${{ hashFiles('ext/pico_phone/build_deps.sh') }}
 
-      - name: Compile native extension (Ruby 3.1)
+      - name: Compile native extension (Ruby 3.2)
         run: |
-          docker run --rm -v "$PWD":/work -w /work ruby:3.1-bookworm bash -c '
+          docker run --rm -v "$PWD":/work -w /work ruby:3.2-bookworm bash -c '
             set -e
             apt-get update -q
             apt-get install -y -q --no-install-recommends cmake
@@ -202,19 +186,7 @@ jobs:
             export PICO_PHONE_NATIVE_BUILD=1
             bundle exec rake native:compile
           '
-          sudo chown -R "$(id -u):$(id -g)" ext/pico_phone/vendor lib/pico_phone/3.1
-
-      - name: Compile native extension (Ruby 3.2)
-        run: |
-          docker run --rm -v "$PWD":/work -w /work ruby:3.2-bookworm bash -c '
-            set -e
-            gem install bundler --no-document
-            bundle config set --local path vendor/bundle
-            bundle install
-            export PICO_PHONE_NATIVE_BUILD=1
-            bundle exec rake native:compile
-          '
-          sudo chown -R "$(id -u):$(id -g)" lib/pico_phone/3.2
+          sudo chown -R "$(id -u):$(id -g)" ext/pico_phone/vendor lib/pico_phone/3.2
 
       - name: Compile native extension (Ruby 3.3)
         run: |
@@ -267,17 +239,17 @@ jobs:
           # Every Ruby on the oldest supported distros (Debian 12: glibc 2.36, Ubuntu 22.04:
           # glibc 2.35), and the newest distros for one Ruby.
           bash smoke_packaged_gem.sh pkg \
-            ruby:3.1-slim-bookworm ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm \
-            ruby:3.4-slim-bookworm ruby:4.0-slim-bookworm \
-            rubylang/ruby:3.1-jammy rubylang/ruby:3.2-jammy rubylang/ruby:3.3-jammy \
-            rubylang/ruby:3.4-jammy rubylang/ruby:4.0-jammy \
+            ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm ruby:3.4-slim-bookworm \
+            ruby:4.0-slim-bookworm \
+            rubylang/ruby:3.2-jammy rubylang/ruby:3.3-jammy rubylang/ruby:3.4-jammy \
+            rubylang/ruby:4.0-jammy \
             ruby:3.4-slim rubylang/ruby:3.4-noble
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gem-x86_64-linux-gnu
           path: pkg/pico_phone-*.gem
       # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
-      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+      - name: Package content-addressable native gems (one per Ruby ABI)
         run: |
           docker run --rm -v "$PWD":/work -w /work ruby:3.3-bookworm bash -c '
             set -e
@@ -291,8 +263,8 @@ jobs:
       - name: Smoke-test the content-addressable gems on bare Debian images (no ICU, no compiler)
         run: |
           bash smoke_packaged_gem_ca.sh pkg/ca \
-            ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm \
-            ruby:3.4-slim-bookworm ruby:4.0-slim-bookworm
+            ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm ruby:3.4-slim-bookworm \
+            ruby:4.0-slim-bookworm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ca-gem-x86_64-linux-gnu
@@ -308,9 +280,9 @@ jobs:
           path: ext/pico_phone/vendor/install
           key: native-deps-linux-aarch64-${{ hashFiles('ext/pico_phone/build_deps.sh') }}
 
-      - name: Compile native extension (Ruby 3.1)
+      - name: Compile native extension (Ruby 3.2)
         run: |
-          docker run --rm -v "$PWD":/work -w /work ruby:3.1-bookworm bash -c '
+          docker run --rm -v "$PWD":/work -w /work ruby:3.2-bookworm bash -c '
             set -e
             apt-get update -q
             apt-get install -y -q --no-install-recommends cmake
@@ -320,19 +292,7 @@ jobs:
             export PICO_PHONE_NATIVE_BUILD=1
             bundle exec rake native:compile
           '
-          sudo chown -R "$(id -u):$(id -g)" ext/pico_phone/vendor lib/pico_phone/3.1
-
-      - name: Compile native extension (Ruby 3.2)
-        run: |
-          docker run --rm -v "$PWD":/work -w /work ruby:3.2-bookworm bash -c '
-            set -e
-            gem install bundler --no-document
-            bundle config set --local path vendor/bundle
-            bundle install
-            export PICO_PHONE_NATIVE_BUILD=1
-            bundle exec rake native:compile
-          '
-          sudo chown -R "$(id -u):$(id -g)" lib/pico_phone/3.2
+          sudo chown -R "$(id -u):$(id -g)" ext/pico_phone/vendor lib/pico_phone/3.2
 
       - name: Compile native extension (Ruby 3.3)
         run: |
@@ -385,17 +345,17 @@ jobs:
           # Every Ruby on the oldest supported distros (Debian 12: glibc 2.36, Ubuntu 22.04:
           # glibc 2.35), and the newest distros for one Ruby.
           bash smoke_packaged_gem.sh pkg \
-            ruby:3.1-slim-bookworm ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm \
-            ruby:3.4-slim-bookworm ruby:4.0-slim-bookworm \
-            rubylang/ruby:3.1-jammy rubylang/ruby:3.2-jammy rubylang/ruby:3.3-jammy \
-            rubylang/ruby:3.4-jammy rubylang/ruby:4.0-jammy \
+            ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm ruby:3.4-slim-bookworm \
+            ruby:4.0-slim-bookworm \
+            rubylang/ruby:3.2-jammy rubylang/ruby:3.3-jammy rubylang/ruby:3.4-jammy \
+            rubylang/ruby:4.0-jammy \
             ruby:3.4-slim rubylang/ruby:3.4-noble
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gem-aarch64-linux-gnu
           path: pkg/pico_phone-*.gem
       # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
-      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+      - name: Package content-addressable native gems (one per Ruby ABI)
         run: |
           docker run --rm -v "$PWD":/work -w /work ruby:3.3-bookworm bash -c '
             set -e
@@ -409,8 +369,8 @@ jobs:
       - name: Smoke-test the content-addressable gems on bare Debian images (no ICU, no compiler)
         run: |
           bash smoke_packaged_gem_ca.sh pkg/ca \
-            ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm \
-            ruby:3.4-slim-bookworm ruby:4.0-slim-bookworm
+            ruby:3.2-slim-bookworm ruby:3.3-slim-bookworm ruby:3.4-slim-bookworm \
+            ruby:4.0-slim-bookworm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ca-gem-aarch64-linux-gnu
@@ -434,9 +394,9 @@ jobs:
           path: ext/pico_phone/vendor/install
           key: native-deps-musl-x86_64-${{ hashFiles('ext/pico_phone/build_deps.sh') }}
 
-      - name: Compile native extension (Ruby 3.1)
+      - name: Compile native extension (Ruby 3.2)
         run: |
-          docker run --rm -v "$PWD":/work -w /work ruby:3.1-alpine sh -c '
+          docker run --rm -v "$PWD":/work -w /work ruby:3.2-alpine sh -c '
             set -e
             apk add --no-cache build-base cmake bash curl tar patch pkgconfig linux-headers python3
             gem install bundler --no-document
@@ -445,20 +405,7 @@ jobs:
             export PICO_PHONE_NATIVE_BUILD=1
             bundle exec rake native:compile
           '
-          sudo chown -R "$(id -u):$(id -g)" ext/pico_phone/vendor lib/pico_phone/3.1
-
-      - name: Compile native extension (Ruby 3.2)
-        run: |
-          docker run --rm -v "$PWD":/work -w /work ruby:3.2-alpine sh -c '
-            set -e
-            apk add --no-cache build-base bash linux-headers
-            gem install bundler --no-document
-            bundle config set --local path vendor/bundle
-            bundle install
-            export PICO_PHONE_NATIVE_BUILD=1
-            bundle exec rake native:compile
-          '
-          sudo chown -R "$(id -u):$(id -g)" lib/pico_phone/3.2
+          sudo chown -R "$(id -u):$(id -g)" ext/pico_phone/vendor lib/pico_phone/3.2
 
       - name: Compile native extension (Ruby 3.3)
         run: |
@@ -513,13 +460,13 @@ jobs:
       - name: Smoke-test the packaged gem on bare Alpine images (no ICU, no compiler)
         run: |
           bash smoke_packaged_gem.sh pkg \
-            ruby:3.1-alpine ruby:3.2-alpine ruby:3.3-alpine ruby:3.4-alpine ruby:4.0-alpine
+            ruby:3.2-alpine ruby:3.3-alpine ruby:3.4-alpine ruby:4.0-alpine
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gem-x86_64-linux-musl
           path: pkg/pico_phone-*.gem
       # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
-      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+      - name: Package content-addressable native gems (one per Ruby ABI)
         run: |
           docker run --rm -v "$PWD":/work -w /work ruby:3.3-alpine sh -c '
             set -e
@@ -550,9 +497,9 @@ jobs:
           path: ext/pico_phone/vendor/install
           key: native-deps-musl-aarch64-${{ hashFiles('ext/pico_phone/build_deps.sh') }}
 
-      - name: Compile native extension (Ruby 3.1)
+      - name: Compile native extension (Ruby 3.2)
         run: |
-          docker run --rm -v "$PWD":/work -w /work ruby:3.1-alpine sh -c '
+          docker run --rm -v "$PWD":/work -w /work ruby:3.2-alpine sh -c '
             set -e
             apk add --no-cache build-base cmake bash curl tar patch pkgconfig linux-headers python3
             gem install bundler --no-document
@@ -561,20 +508,7 @@ jobs:
             export PICO_PHONE_NATIVE_BUILD=1
             bundle exec rake native:compile
           '
-          sudo chown -R "$(id -u):$(id -g)" ext/pico_phone/vendor lib/pico_phone/3.1
-
-      - name: Compile native extension (Ruby 3.2)
-        run: |
-          docker run --rm -v "$PWD":/work -w /work ruby:3.2-alpine sh -c '
-            set -e
-            apk add --no-cache build-base bash linux-headers
-            gem install bundler --no-document
-            bundle config set --local path vendor/bundle
-            bundle install
-            export PICO_PHONE_NATIVE_BUILD=1
-            bundle exec rake native:compile
-          '
-          sudo chown -R "$(id -u):$(id -g)" lib/pico_phone/3.2
+          sudo chown -R "$(id -u):$(id -g)" ext/pico_phone/vendor lib/pico_phone/3.2
 
       - name: Compile native extension (Ruby 3.3)
         run: |
@@ -629,13 +563,13 @@ jobs:
       - name: Smoke-test the packaged gem on bare Alpine images (no ICU, no compiler)
         run: |
           bash smoke_packaged_gem.sh pkg \
-            ruby:3.1-alpine ruby:3.2-alpine ruby:3.3-alpine ruby:3.4-alpine ruby:4.0-alpine
+            ruby:3.2-alpine ruby:3.3-alpine ruby:3.4-alpine ruby:4.0-alpine
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gem-aarch64-linux-musl
           path: pkg/pico_phone-*.gem
       # Content-addressable gems (RubyGems >= 4.1 clients only), from the same compiled binaries.
-      - name: Package content-addressable native gems (one per Ruby ABI >= 3.2)
+      - name: Package content-addressable native gems (one per Ruby ABI)
         run: |
           docker run --rm -v "$PWD":/work -w /work ruby:3.3-alpine sh -c '
             set -e
@@ -712,8 +646,8 @@ jobs:
   # Runs only for real releases (tags), after the gems are on rubygems.org. Installs the
   # *published* gem the way users do -- `gem install` and Bundler choosing the gem themselves --
   # and runs the same checks as the smoke tests above, on both kinds of client: the stock
-  # RubyGems in bare images (must keep getting the fat gem) and an upgraded RubyGems 4.1 (must
-  # get the content-addressable gem for its Ruby). The stock-RubyGems step also checks that each
+  # RubyGems in bare images (must keep getting the fat gem) and
+  # an upgraded RubyGems 4.1 (must get the content-addressable gem for its Ruby). The stock-RubyGems step also checks that each
   # image's RubyGems considers only the source gem and its own Linux gem installable, and for a
   # release (not a prerelease) that a `gem install` without a version works -- see
   # check_installable_platforms.rb and verify_install.sh. If this fails, the release is broken for some

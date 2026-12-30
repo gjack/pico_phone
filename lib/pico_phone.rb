@@ -3,7 +3,7 @@
 require "pico_phone/version"
 
 # Native/precompiled gems ship one binary per Ruby minor actually tested in CI (bucketed by
-# major.minor, e.g. "3.1", "3.4", "4.0") under lib/pico_phone/<major.minor>/. This is an EXACT
+# major.minor, e.g. "3.2", "3.4", "4.0") under lib/pico_phone/<major.minor>/. This is an EXACT
 # match only, deliberately -- a binary built under one minor can produce wrong results (not just
 # fail to load) under a different minor, because Rice (the C++ binding layer) is header-only and
 # some Ruby C-API usage compiles down to macros that bake in that minor's internal struct layout.
