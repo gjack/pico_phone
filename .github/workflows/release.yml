@@ -27,35 +27,35 @@ jobs:
           path: ext/pico_phone/vendor/install
           key: native-deps-darwin-${{ hashFiles('ext/pico_phone/build_deps.sh') }}
 
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.1'
           bundler-cache: true
       - name: Compile native extension (Ruby 3.1)
         run: bundle exec rake native:compile
 
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.2'
           bundler-cache: true
       - name: Compile native extension (Ruby 3.2)
         run: bundle exec rake native:compile
 
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.3'
           bundler-cache: true
       - name: Compile native extension (Ruby 3.3)
         run: bundle exec rake native:compile
 
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.4'
           bundler-cache: true
       - name: Compile native extension (Ruby 3.4)
         run: bundle exec rake native:compile
 
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '4.0'
           bundler-cache: true
@@ -64,7 +64,7 @@ jobs:
 
       - name: Package fat native gem
         run: bundle exec rake native:package
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.1'
       - name: Smoke-test the packaged gem (Ruby 3.1)
@@ -73,7 +73,7 @@ jobs:
           gem install rice -v '~> 4.3' --no-document
           gem install --local "$GITHUB_WORKSPACE"/pkg/pico_phone-*.gem --no-document
           ruby "$GITHUB_WORKSPACE/smoke_check.rb"
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.2'
       - name: Smoke-test the packaged gem (Ruby 3.2)
@@ -82,7 +82,7 @@ jobs:
           gem install rice -v '~> 4.3' --no-document
           gem install --local "$GITHUB_WORKSPACE"/pkg/pico_phone-*.gem --no-document
           ruby "$GITHUB_WORKSPACE/smoke_check.rb"
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.3'
       - name: Smoke-test the packaged gem (Ruby 3.3)
@@ -91,7 +91,7 @@ jobs:
           gem install rice -v '~> 4.3' --no-document
           gem install --local "$GITHUB_WORKSPACE"/pkg/pico_phone-*.gem --no-document
           ruby "$GITHUB_WORKSPACE/smoke_check.rb"
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.4'
       - name: Smoke-test the packaged gem (Ruby 3.4)
@@ -100,7 +100,7 @@ jobs:
           gem install rice -v '~> 4.3' --no-document
           gem install --local "$GITHUB_WORKSPACE"/pkg/pico_phone-*.gem --no-document
           ruby "$GITHUB_WORKSPACE/smoke_check.rb"
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '4.0'
       - name: Smoke-test the packaged gem (Ruby 4.0)
@@ -115,7 +115,7 @@ jobs:
           path: pkg/pico_phone-*.gem
       # Content-addressable gems (RubyGems >= 4.1 clients only), packaged after the fat gem's
       # smoke tests so those run against each Ruby's stock RubyGems, not an upgraded one.
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '4.0'
           bundler-cache: true
@@ -124,7 +124,7 @@ jobs:
           gem update --system --no-document
           bundle exec rake native:package_ca
 
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.2'
       - name: Smoke-test the Ruby 3.2 content-addressable gem
@@ -135,7 +135,7 @@ jobs:
           gem install rice -v '~> 4.3' --no-document
           gem install --local "$gem_file" --no-document
           ruby "$GITHUB_WORKSPACE/smoke_check.rb"
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.3'
       - name: Smoke-test the Ruby 3.3 content-addressable gem
@@ -146,7 +146,7 @@ jobs:
           gem install rice -v '~> 4.3' --no-document
           gem install --local "$gem_file" --no-document
           ruby "$GITHUB_WORKSPACE/smoke_check.rb"
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.4'
       - name: Smoke-test the Ruby 3.4 content-addressable gem
@@ -157,7 +157,7 @@ jobs:
           gem install rice -v '~> 4.3' --no-document
           gem install --local "$gem_file" --no-document
           ruby "$GITHUB_WORKSPACE/smoke_check.rb"
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '4.0'
       - name: Smoke-test the Ruby 4.0 content-addressable gem
@@ -666,7 +666,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.3'
           bundler-cache: true
@@ -748,7 +748,7 @@ jobs:
           exit 1
       # ruby/setup-ruby's Ruby, not the runner's APT-packaged one: Debian/Ubuntu patch their
       # RubyGems to refuse `gem update --system`.
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: '3.4'
       - name: An upgraded RubyGems 4.1 client gets the content-addressable gem and uses it
