@@ -50,7 +50,7 @@ echo "== testing pico_phone $VERSION from $([ "$MODE" = "--index" ] && echo "dow
 
 if [ -z "${IMAGES:-}" ]; then
   IMAGES=""
-  for v in 3.2 3.3 3.4 4.0; do
+  for v in 3.2 3.3 3.4 4.0 4.1; do
     IMAGES="$IMAGES ruby:$v-slim-bookworm rubylang/ruby:$v-jammy ruby:$v-alpine"
   done
   IMAGES="$IMAGES ruby:3.4-slim rubylang/ruby:3.4-noble"

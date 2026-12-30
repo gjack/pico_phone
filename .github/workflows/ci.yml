@@ -18,7 +18,7 @@ jobs:
         # package, which depends on the runner's Ubuntu release. 26.04's (8.13.51) classifies US
         # numbers differently than the spec expects. Revisit once it catches up.
         os: [ubuntu-24.04, macos-latest]
-        ruby: ["3.2", "3.3", "3.4", "4.0"]
+        ruby: ["3.2", "3.3", "3.4", "4.0", "4.1"]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
